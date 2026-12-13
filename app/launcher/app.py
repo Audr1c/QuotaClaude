@@ -436,6 +436,34 @@ def run_tests(ui: Ui) -> bool:
     return code == 0
 
 
+def update_code(ui: Ui) -> bool:
+    """Update the tracker's code from GitHub (git pull, or the ZIP of the main branch); app/data/ is kept."""
+    from . import update as upd
+    repo = ROOT.parent
+    ui.say("update.git" if upd.is_git_clone(repo) else "update.zip", repo=upd.REPO)
+    was_on = bool(ping(DEFAULT_PORT))
+    try:
+        res = upd.update(repo)
+    except upd.UpdateError as e:
+        print(ui.t("update.fail." + (e.code if e.code in ("dirty", "git", "download") else "git"), msg=e.detail))
+        return False
+    if res["changed"] == 0 and not res["skipped"]:
+        ui.say("update.uptodate")
+        return True
+    ui.say("update.done.git" if res["how"] == "git" else "update.done.zip", n=res["changed"])
+    for line in res["log"][:10]:
+        print("  " + line)
+    if res["skipped"]:
+        print(ui.t("update.skipped", files=", ".join(res["skipped"])))
+    if was_on:
+        ui.say("update.restart")
+        stop_server(ui)
+        open_widget(ui, browser=False)
+    if scheduler_kind():
+        ui.say("update.poller")
+    return True
+
+
 # --------------------------------------------------------------------------- menus
 
 def pick_language(current: str | None = None) -> str | None:
@@ -507,7 +535,7 @@ def state_line(ui: Ui, server_on: bool) -> str:
 
 # menu entries, by group (see, readings, settings, maintenance)
 MENU = [("view", ["open", "server", "status"]), ("readings", ["read", "auto"]),
-        ("settings", ["setup", "lang"]), ("maint", ["tests", "quit"])]
+        ("settings", ["setup", "lang"]), ("maint", ["update", "tests", "quit"])]
 
 
 def main_menu(ui: Ui) -> Ui:
@@ -545,6 +573,8 @@ def main_menu(ui: Ui) -> Ui:
             continue
         elif action == "status":
             status(ui)
+        elif action == "update":
+            update_code(ui)
         elif action == "tests":
             run_tests(ui)
         elif action == "setup":
@@ -702,6 +732,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("stop", help="stop the widget server")
     sub.add_parser("status", help="show the latest reading and what is set up")
     sub.add_parser("tests", help="run the project's tests")
+    sub.add_parser("update", help="update the tracker from GitHub (git pull, or the latest ZIP); your data is kept")
     inst = sub.add_parser("install", help="set up automatic readings in the background (adaptive timing, 30 s to 10 min)")
     inst.add_argument("--with-server", action="store_true", help="also start the widget server at login")
     sub.add_parser("uninstall", help="remove automatic readings (your data is kept)")
@@ -755,6 +786,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if status(ui) else 1
         if args.cmd == "tests":
             return 0 if run_tests(ui) else 1
+        if args.cmd == "update":
+            return 0 if update_code(ui) else 1
         if args.cmd == "install":
             return 0 if install_task(ui, args.with_server) else 1
         if args.cmd == "uninstall":
