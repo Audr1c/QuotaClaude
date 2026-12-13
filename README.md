@@ -41,6 +41,7 @@ Then comes an arrow-key menu, grouped (See · Readings · Settings · Maintenanc
 - **Start / Stop the widget server** – the entry follows the real state: it offers "Start" when the server is off and "Stop" when it is running.
 - **Automatic readings** – install or remove the background poller, which takes readings by itself, faster while your quota is moving and slower when it is not (see [How it works](#how-it-works)). No interval to choose. Optionally also start the widget server at login/boot. Or skip it entirely and refresh by hand (button in the widget, or the menu).
 - **Status** – last reading, poller state (with the time of the next reading), server state.
+- **Update the tracker** – gets the latest version from GitHub: `git pull` in a clone, otherwise the ZIP of the main branch over the code files. Your readings (`app/data/`) are never touched; a running widget server is restarted on the new code.
 - **Quick setup**, **Run tests**, **Language**, **Quit**.
 
 ### The widget
@@ -76,6 +77,7 @@ python app/run.py status
 python app/run.py install [--with-server]   start the background poller at logon (and now)
 python app/run.py uninstall                 remove it (also stops a running poller)
 python app/run.py tests
+python app/run.py update                    update from GitHub (git pull, or the latest ZIP); app/data/ is kept
 python app/run.py shortcut [--remove]       desktop / menu shortcut that opens the widget directly
 python app/run.py hub --url URL --token T   also send every reading to a hub (see below); --off to stop
 python app/run.py --setup [--yes]           quick setup again (--yes: recommended answers, no questions)

@@ -39,6 +39,7 @@ Au premier lancement, on choisit la langue (English / Français), puis un menu �
 - **Lancer / Arrêter le serveur du widget** – l'entrée suit l'état réel : « Lancer » quand le serveur est arrêté, « Arrêter » quand il tourne.
 - **Relevés automatiques…** – installer ou retirer le poller de fond, qui fait des relevés tout seul, plus vite quand ton quota bouge et plus lentement sinon (voir [Fonctionnement](#fonctionnement)). Pas d'intervalle à choisir. Option pour lancer aussi le serveur du widget à l'ouverture de session / au démarrage. Ou rien d'automatique : tu rafraîchis à la main (bouton du widget, ou menu).
 - **État** – dernier relevé, état du poller (avec l'heure du prochain relevé), état du serveur.
+- **Mettre à jour le tracker** – récupère la dernière version sur GitHub : `git pull` dans un clone, sinon le ZIP de la branche main par-dessus les fichiers de code. Tes relevés (`app/data/`) ne sont jamais touchés ; un serveur du widget en cours est relancé sur le nouveau code.
 - **Configuration rapide**, **Lancer les tests**, **Language / Langue**, **Quitter**.
 
 Au premier lancement, une **Configuration rapide** passe avant le menu : langue, vérification que Claude Code est connecté (sinon elle dit de taper `/login` dans Claude Code), premier relevé, relevés automatiques, serveur du widget à l'ouverture de session, raccourci sur le Bureau, ouverture du widget. Chaque étape est une question oui/non avec la réponse conseillée sur **Entrée** ; rien n'est installé sans réponse, et le récapitulatif dit ce qui a été mis en place, où sont les données et comment tout enlever. Elle se relance depuis le menu ou avec `run.py --setup` (`--yes` prend toutes les réponses conseillées sans rien demander). Le menu est regroupé (Voir · Relevés · Réglages · Maintenance), avec une ligne d'état en haut (relevé auto, serveur, dernier relevé).
@@ -76,6 +77,7 @@ python app/run.py status
 python app/run.py install [--with-server]   lance le poller de fond à l'ouverture de session (et tout de suite)
 python app/run.py uninstall                 le retire (arrête aussi un poller en cours)
 python app/run.py tests
+python app/run.py update                    met à jour depuis GitHub (git pull, ou le dernier ZIP) ; app/data/ est gardé
 python app/run.py shortcut [--remove]       raccourci Bureau / menu qui ouvre directement le widget
 python app/run.py hub --url URL --token T   envoie aussi chaque relevé à un hub (voir plus bas) ; --off pour arrêter
 python app/run.py --setup [--yes]           relance la configuration rapide (--yes : réponses conseillées, sans question)
