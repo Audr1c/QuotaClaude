@@ -3,7 +3,7 @@
    when the server cannot be reached (the page then shows the age of its last reading, as usual). */
 const CACHE = "cu-v1";
 const SHELL = ["index.html", "css/style.css", "js/diag.js", "js/i18n.js", "js/model.js", "js/gauge.js", "js/views.js",
-  "js/charts.js", "js/app.js", "favicon.svg", "favicon.png", "manifest.webmanifest", "icon-192.png"];
+  "js/apicost.js", "js/charts.js", "js/app.js", "favicon.svg", "favicon.png", "manifest.webmanifest", "icon-192.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

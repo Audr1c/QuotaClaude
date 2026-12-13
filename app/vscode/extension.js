@@ -57,7 +57,7 @@ class View {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="stylesheet" href="${w("css/style.css")}"><link rel="stylesheet" href="${m("vscode.css")}"></head>
       <body><main id="app"></main>
-      ${["js/i18n.js", "js/model.js", "js/gauge.js", "js/views.js", "js/charts.js"].map(f => `<script src="${w(f)}"></script>`).join("")}
+      ${["js/i18n.js", "js/model.js", "js/gauge.js", "js/views.js", "js/apicost.js", "js/charts.js"].map(f => `<script src="${w(f)}"></script>`).join("")}
       <script src="${m("view.js")}"></script></body></html>`;
     view.webview.onDidReceiveMessage(msg => { if (msg && msg.ready) this.ctx.update(); });
     view.onDidChangeVisibility(() => view.visible && this.ctx.update());

@@ -161,6 +161,27 @@ class Handler(BaseHTTPRequestHandler):
         machine, must not read our data: only our own pages ("same-origin") and the address bar ("none") may."""
         return self.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")
 
+    @staticmethod
+    def _app_file(path: str) -> bool:
+        """The widget's own files (HTML, CSS, JS, icons): public code with no data in it, so served whatever
+        Sec-Fetch-Site says. An installed PWA on Android may label its launch and its scripts "cross-site".
+        The data (/api/, /data/) stays restricted to _fetch_ok."""
+        return path in ("/", "/index.html", "/web", "/web/") or path.startswith("/web/")
+
+    def _refuse_cross_site(self, path: str):
+        """403 + one line in data/refused.log (headers that matter), to understand a refusal afterwards."""
+        try:
+            log = cu.DATA_DIR / "refused.log"
+            if not log.exists() or log.stat().st_size < 200_000:
+                h = self.headers
+                with log.open("a", encoding="utf-8") as f:
+                    f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.command} {path} host={h.get('Host')} "
+                            f"site={h.get('Sec-Fetch-Site')} mode={h.get('Sec-Fetch-Mode')} dest={h.get('Sec-Fetch-Dest')} "
+                            f"origin={h.get('Origin')} ua={(h.get('User-Agent') or '')[:80]}\n")
+        except OSError:
+            pass
+        return self._json(403, {"error": "cross-site request refused"})
+
     def do_GET(self):
         if not self._host_ok():
             return self._json(403, {"error": "host refused"})
@@ -175,8 +196,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(302, b"", "text/plain", {"Location": clean,
                                   "Set-Cookie": f"cu_token={tok}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000"})
             return self._json(401, {"error": "API token required"})
-        if not self._fetch_ok():
-            return self._json(403, {"error": "cross-site request refused"})
+        if not (self._fetch_ok() or self._app_file(path)):
+            return self._refuse_cross_site(path)
         if path.startswith("/api/v1/"):
             return self._api_get(path[len("/api/v1/"):], self._query())
         if path in ("/", "/index.html", "/web", "/web/"):

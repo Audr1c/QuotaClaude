@@ -79,7 +79,7 @@ window.CU = window.CU || {};
       const show = bh === 1 || bh >= 24 ? i % stride === 0 : hr === 0;             // 3 h / 6 h bars: label each midnight
       const lbl = !show ? "" : `<text x="${f(x + bw / 2)}" y="${HT - 8}" text-anchor="middle" class="ax">${bh < 24 && hr !== 0 ? hr + " h" : dm(d.t)}</text>`;
       return `<rect x="${f(x + 1.5)}" y="${f(y(d.v))}" width="${f(Math.max(bw - 3, 1))}" height="${f(Math.max(HT - B - y(d.v), 0))}" rx="2" fill="${over ? "var(--clay)" : "var(--blue)"}">`
-        + `<title>${bh < 24 ? dmh(d.t) : dm(d.t)} · ${CU.fmt.pct(d.v, 1)}</title></rect>${lbl}`;
+        + `<title>${bh < 24 ? dmh(d.t) : dm(d.t)} · ${CU.fmt.pct(d.v, 1, 5)}</title></rect>${lbl}`;
     }).join("");
     const line = rate == null ? "" : `<line x1="${L}" x2="${W - R}" y1="${f(y(rate))}" y2="${f(y(rate))}" stroke="var(--clay-ink)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
     return { svg: grid + body + line, bh, total: bars.reduce((s, d) => s + d.v, 0) };
@@ -105,7 +105,7 @@ window.CU = window.CU || {};
         + (lite ? "" : `<text x="${L - 6}" y="${f(y(v) + 4)}" text-anchor="end" class="ax">${Math.round(v * 10) / 10}</text>`);
     const path = days.filter(d => d.cum != null).map((d, i) => (i ? "L" : "M") + f(x(d.ms)) + " " + f(y(d.cum))).join(" ");
     const dots = days.map(d => d.ratio == null ? "" :
-      `<circle cx="${f(x(d.ms))}" cy="${f(y(d.ratio))}" r="3.5" fill="var(--blue)"><title>${d.day} · ${CU.fmt.pct(d.ratio, 1)} (${t("chart.ratio.tip", { a: CU.fmt.num(d.d5), b: CU.fmt.num(d.d7) })})</title></circle>`).join("");
+      `<circle cx="${f(x(d.ms))}" cy="${f(y(d.ratio))}" r="3.5" fill="var(--blue)"><title>${d.day} · ${CU.fmt.pct(d.ratio, 1, 7)} (${t("chart.ratio.tip", { a: CU.fmt.num(d.d5), b: CU.fmt.num(d.d7) })})</title></circle>`).join("");
     const stride = Math.max(1, Math.ceil(days.length / (lite ? 4 : 8)));
     const xl = days.map((d, i) => i % stride ? "" : `<text x="${f(x(d.ms))}" y="${HT - 8}" text-anchor="middle" class="ax">${dm(d.ms)}</text>`).join("");
     const cur = `<line x1="${L}" x2="${W - R}" y1="${f(y(m.ratio))}" y2="${f(y(m.ratio))}" stroke="var(--clay-ink)" stroke-width="1" stroke-dasharray="2 4"/>`;
@@ -138,6 +138,27 @@ window.CU = window.CU || {};
   const stack = (types, key, tot, label) => `<div class="share">${types.map(x => x[key] > 0 ?
     `<span style="flex-grow:${x[key]};background:${x.color}" title="${t("chart.tokens.t." + x.id)} · ${pc(x[key], tot)} ${label}"></span>` : "").join("")}</div>`;
 
+  /* Per-day optimisation score (0-1): efficiency (tokens per %7) against the volume-weighted average, softened for small days. */
+  function scoreModel(days) {
+    const ds = days.filter(d => d.d7 > 0);
+    if (!ds.length) return null;
+    const n = d => sum(tokenTypes(d), x => x.n), tn = sum(ds, n), td = sum(ds, d => d.d7);
+    const v = ds.map(d => d.d7).sort((p, q) => p - q), h = v.length >> 1;
+    const refVol = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+    return tn > 0 ? { ref: tn / td, refVol } : null;
+  }
+  function scoreOf(sc, n, d7) {
+    if (!sc || !(d7 > 0) || !(n > 0)) return null;
+    const r = (n / d7) / sc.ref, e = clamp(Math.log2(r), -1, 1), w = clamp(d7 / sc.refVol, 0, 1), eff = 0.5 + 0.5 * e;
+    return { r, w, score: (1 - w) * Math.max(0.75, eff) + w * eff };
+  }
+  function scoreCell(sc, n, d7) {
+    const s = scoreOf(sc, n, d7);
+    if (!s) return "<td>—</td>";
+    const tip = t("chart.tokens.score.tip", { r: CU.fmt.num(s.r, 1), v: CU.fmt.pct(100 * d7 / sc.refVol, 0) });
+    return `<td class="score" style="--h:${Math.round(s.score * 120)}" title="${tip}">${CU.fmt.pct(100 * s.score, 0)}</td>`;
+  }
+
   function tokensPlot(m, a, b, span, lvl = 6) {
     const cut = span ? new Date(Date.now() - (span / DAY - 1) * DAY).toISOString().slice(0, 10) : "";
     const days = m.tokens.days.filter(d => d.day >= cut).reverse();
@@ -150,11 +171,12 @@ window.CU = window.CU || {};
         const rows = types.map(x => `<tr><th><span class="dot" style="color:${x.color}"></span>${t("chart.tokens.t." + x.id)}<small>${t("chart.tokens.d." + x.id)}</small></th>`
       + `<td>${k(x.n)}</td><td>${pc(x.n, all)}</td><td>${x.n > 0 ? times(x.cost / x.n) : "—"}</td><td><b>${pc(x.cost, cost)}</b></td></tr>`).join("");
     const maxCost = Math.max(...days.map(d => sum(tokenTypes(d), x => x.cost)), 1);
+    const sc = scoreModel(days);
     const drows = days.map(d => {
       const ty = tokenTypes(d), n = sum(ty, x => x.n), c = sum(ty, x => x.cost);
       const bar = ty.map(x => `<span style="width:${(x.cost / maxCost * 100).toFixed(1)}%;background:${x.color}" title="${t("chart.tokens.t." + x.id)} · ${k(x.n)} · ${pc(x.cost, c)} ${t("chart.tokens.ofcost")}"></span>`).join("");
       return `<tr><th>${dm(Date.parse(d.day + "T12:00:00Z"))}</th><td><span class="tbar">${bar}</span></td><td>${k(n)}</td>`
-        + `<td>${pc(d.cache_read, n)}</td><td>${k(c)}</td><td>${d.d7 ? CU.fmt.pct(d.d7, 0) : "—"}</td><td>${d.d7 ? k(c / d.d7) : "—"}</td></tr>`;
+        + `<td>${pc(d.cache_read, n)}</td><td>${k(c)}</td><td>${d.d7 ? CU.fmt.pct(d.d7, 0, 7) : "—"}</td><td>${d.d7 ? k(n / d.d7) : "—"}</td>${scoreCell(sc, n, d.d7)}</tr>`;
     }).join("");
     const statsHtml = `
         <div class="stats">
@@ -170,7 +192,73 @@ window.CU = window.CU || {};
         <p class="note" data-note="tokens">${t("chart.tokens.hitnote")}</p>`;
     return { svg: statsHtml + tables + `
         <h3 class="sub">${t("chart.tokens.byday")}</h3>
-        <div class="hscroll"><table class="eqs tokens"><tr><th></th><td></td><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.cache")}</td><td>${t("chart.tokens.c.cost")}</td><td>${t("chart.tokens.c.week")}</td><td>${t("chart.tokens.c.costpct")}</td></tr>${drows}</table></div>` };
+        <div class="hscroll"><table class="eqs tokens"><tr><th></th><td></td><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.cache")}</td><td>${t("chart.tokens.c.cost")}</td><td>${t("chart.tokens.c.week")}</td><td>${t("chart.tokens.c.eff")}</td><td>${t("chart.tokens.c.score")}</td></tr>${drows}</table></div>
+        <p class="note" data-note="tokens">${t("chart.tokens.effnote", { ref: sc ? k(sc.ref) : "—" })}</p>` };
+  }
+
+  /* ---------- 4. API cost of the tokens, and the dollars one point of the week is worth (apicost.js) ---------- */
+  const usdFmt = (v, d) => v == null || !isFinite(v) ? "∞" : CU.lang === "fr" ? `${CU.fmt.num(v, d)} $` : `$${CU.fmt.num(v, d)}`;
+  const usdD = v => usdFmt(v, v >= 100 ? 0 : v >= 10 ? 1 : 2);
+  const modelName = id => { const m = /claude-(\w+)-(\d+)(?:-(\d+))?/.exec(id); return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id; };
+  const FAM_COLOR = { opus: "var(--blue)", sonnet: "var(--violet)", haiku: "var(--sage)", fable: "var(--clay)", other: "var(--muted)" };
+  const range = (r, scale) => `${usdD(r.usd * scale)} <small class="ci">(${usdD(r.lo * scale)} – ${usdD(r.hi * scale)})</small>`;
+  /* horizontal error bars: one row per rate, a dot at the estimate, the 95 % interval as a line with end caps */
+  function errorBars(rows, scale, unit) {
+    const RW = 640, RH = 34, LW = 92, RR = 150, top = 8, h = top + rows.length * RH + 22;
+    const finite = rows.filter(r => r.rate).flatMap(r => [r.rate.usd, r.rate.lo, isFinite(r.rate.hi) ? r.rate.hi : r.rate.usd * 2]).map(v => v * scale);
+    const max = Math.max(...finite, 0.01) * 1.08, step = niceStep(max), xmax = Math.ceil(max / step) * step;
+    const x = v => LW + (RW - LW - RR) * Math.min(v, xmax) / xmax;
+    let g = "";
+    for (let v = 0; v <= xmax + 1e-9; v += step)
+      g += `<line x1="${f(x(v))}" x2="${f(x(v))}" y1="${top - 4}" y2="${h - 20}" stroke="var(--line)"/><text x="${f(x(v))}" y="${h - 6}" text-anchor="middle" class="ax">${usdFmt(v, step < 1 ? 1 : 0)}</text>`;
+    const body = rows.map((r, i) => {
+      if (!r.rate) {                                                   // a model the days cannot measure: its row, said so
+        const y = top + i * RH + RH / 2;
+        return `<g><text x="${LW - 10}" y="${f(y + 4)}" text-anchor="end" class="ax lbl">${r.label}</text>
+          <text x="${LW + 6}" y="${f(y + 4)}" class="ax none">${t("chart.api.why." + r.why)}</text></g>`;
+      }
+      const y = top + i * RH + RH / 2, lo = x(r.rate.lo * scale), open = !isFinite(r.rate.hi), hi = x(open ? xmax : r.rate.hi * scale), c = r.color;
+      const tip = `${r.label} · ${usdD(r.rate.usd * scale)} ${unit} · 95 % : ${usdD(r.rate.lo * scale)} – ${usdD(r.rate.hi * scale)} · ${t("chart.api.days", { n: r.rate.days })}`;
+      return `<g><title>${tip}</title>
+        <text x="${LW - 10}" y="${f(y + 4)}" text-anchor="end" class="ax lbl">${r.label}</text>
+        <line x1="${f(lo)}" x2="${f(hi)}" y1="${f(y)}" y2="${f(y)}" stroke="${c}" stroke-width="2.5"${open ? ' stroke-dasharray="4 3"' : ""}/>
+        <line x1="${f(lo)}" x2="${f(lo)}" y1="${f(y - 7)}" y2="${f(y + 7)}" stroke="${c}" stroke-width="2"/>
+        ${open ? "" : `<line x1="${f(hi)}" x2="${f(hi)}" y1="${f(y - 7)}" y2="${f(y + 7)}" stroke="${c}" stroke-width="2"/>`}
+        <circle cx="${f(x(r.rate.usd * scale))}" cy="${f(y)}" r="5.5" fill="${c}" stroke="var(--card)" stroke-width="2"/>
+        <text x="${RW - RR + 12}" y="${f(y + 4)}" class="ax val">${usdD(r.rate.usd * scale)} ${unit}${r.rate.days < 3 ? " ⚠" : ""}</text></g>`;
+    }).join("");
+    return `<svg class="ebars" viewBox="0 0 ${RW} ${h}" role="img" aria-label="${t("chart.api.h.rate")}">${g}${body}</svg>`;
+  }
+  function apiPlot(m, span, lvl = 6) {
+    const cut = span ? new Date(Date.now() - (span / DAY - 1) * DAY).toISOString().slice(0, 10) : "";
+    const days = m.tokens.days.filter(d => d.day >= cut), c = CU.api.cost(days), R = CU.api.rates(m.tokens, m.breakdown);
+    const FNAME = { opus: "Opus", sonnet: "Sonnet", fable: "Fable", haiku: "Haiku" };
+    const fams = CU.api.FAMS.map(f => [f, R[f]]), measured = fams.filter(([, r]) => r);
+    const main = R.opus || R.sonnet, left7 = 100 - m.seven.used, left5 = (100 - m.five.used) / 100 * m.ratio;
+    const statsHtml = `
+        <div class="stats">
+          <div><b>${usdD(c.total)}</b><span>${t("chart.api.s.total")}</span></div>
+          <div><b>${main ? usdD(main.usd) : "—"}</b><span>${t("chart.api.s.rate", { model: R.opus ? "Opus" : "Sonnet" })}${main ? `<br><small class="ci">95 % : ${usdD(main.lo)} – ${usdD(main.hi)}</small>` : ""}</span></div>
+          <div><b>${main ? usdD(main.usd * left7) : "—"}</b><span>${t("chart.api.s.left")}${main ? `<br><small class="ci">${usdD(main.lo * left7)} – ${usdD(main.hi * left7)}</small>` : ""}</span></div>
+        </div>`;
+    if (lvl < 6) return { svg: statsHtml, total: c.total };
+    const models = Object.entries(c.byModel).sort((a, b) => b[1].usd - a[1].usd);
+    const mrows = models.map(([id, x]) => { const p = CU.api.priceOf(id);
+      return `<tr><th><span class="dot" style="color:${FAM_COLOR[CU.api.family(id)]}"></span>${modelName(id)}<small>${p ? `${usdFmt(p.input, p.input < 1 ? 2 : 0)} / ${usdFmt(p.output, p.output < 1 ? 2 : 0)} ${t("chart.api.perM")}` : ""}</small></th>`
+        + `<td>${k(x.tokens)}</td><td>${k(x.output)}</td><td><b>${usdD(x.usd)}</b></td><td>${pc(x.usd, c.total)}</td></tr>`; }).join("");
+    const bars = models.length ? `<div class="share">${models.map(([id, x]) => x.usd > 0 ? `<span style="flex-grow:${x.usd};background:${FAM_COLOR[CU.api.family(id)]}" title="${modelName(id)} · ${usdD(x.usd)}"></span>` : "").join("")}</div>` : "";
+    const left = fams.map(([fam, r]) => `<tr><th><span class="dot" style="color:${FAM_COLOR[fam]}"></span>${FNAME[fam]}${r && r.days < 3 ? " ⚠" : ""}</th>`
+      + (r ? `<td>${range(r, left5)}</td><td>${range(r, m.ratio)}</td><td>${range(r, left7)}</td><td>${range(r, 100)}</td>`
+        : `<td colspan="4" class="none">${t("chart.api.why." + R.why[fam])}</td>`) + `</tr>`).join("");
+    return { total: c.total, svg: statsHtml + `
+        <h3 class="sub">${t("chart.api.h.models")}</h3>${bars}
+        <div class="hscroll"><table class="eqs tokens types"><tr><th></th><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.api.c.output")}</td><td>${t("chart.api.c.usd")}</td><td>${t("chart.tokens.c.pctc")}</td></tr>${mrows}</table></div>
+        ${measured.length ? `<h3 class="sub">${t("chart.api.h.rate")}</h3>
+        ${errorBars(fams.map(([fam, r]) => ({ label: FNAME[fam], color: FAM_COLOR[fam], rate: r, why: R.why[fam] })), 1, t("chart.api.perPt"))}
+        <p class="note" data-note="api">${t("chart.api.ratenote", { n: R.kept, all: R.days })}</p>
+        <h3 class="sub">${t("chart.api.h.left")}</h3>
+        <div class="hscroll"><table class="eqs tokens"><tr><th></th><td>${t("chart.api.c.left5")}</td><td>${t("chart.api.c.full5")}</td><td>${t("chart.api.c.left7")}</td><td>${t("chart.api.c.full7")}</td></tr>${left}</table></div>`
+        : `<p class="note">${t("chart.api.norate")}</p>`}` };
   }
 
   /* ---------- the chart definitions ---------- */
@@ -179,27 +267,34 @@ window.CU = window.CU || {};
     hourly: {
       key: "hourly", span: DAY, minSpan: 6 * H, presets: [P("24h", DAY), P("3d", 3 * DAY), P("7d", 7 * DAY), P("14d", 14 * DAY), P("all", 0)],
       ready: m => m.hourly5 && m.hourly5.length, domain: hourlyDomain, mini: hourlyMini, plot: hourlyPlot,
-      label: (r, a, b) => { const yr = rangeYear(a, b); return `${dmh(a, yr)} → ${dmh(b, yr)} · ${r.bh < 24 ? t("chart.bucket.h", { n: r.bh }) : r.bh >= 168 ? t("chart.bucket.w") : t("chart.bucket.d")} · ${t("chart.hourly.total", { n: CU.fmt.pct(r.total) })}`; },
-      hint: (m, r) => t("chart.hourly.total", { n: CU.fmt.pct(r.total) }),
-      note: m => t("chart.hourly.note", { rate: CU.fmt.pct(m.five.paceRate, 1) }),
+      label: (r, a, b) => { const yr = rangeYear(a, b); return `${dmh(a, yr)} → ${dmh(b, yr)} · ${r.bh < 24 ? t("chart.bucket.h", { n: r.bh }) : r.bh >= 168 ? t("chart.bucket.w") : t("chart.bucket.d")} · ${t("chart.hourly.total", { n: CU.fmt.pct(r.total, 0, 5) })}`; },
+      hint: (m, r) => t("chart.hourly.total", { n: CU.fmt.pct(r.total, 0, 5) }),
+      note: m => t("chart.hourly.note", { rate: CU.fmt.pct(m.five.paceRate, 1, 5) }),
       legend: () => "", title: "chart.hourly.title",
     },
     ratio: {
       key: "ratio", span: 0, minSpan: 3 * DAY, presets: [P("7d", 7 * DAY), P("14d", 14 * DAY), P("all", 0)],
       ready: m => m.ratioDaily.length >= 2, domain: ratioDomain, mini: ratioMini, plot: ratioPlot,
-      label: (r, a, b, m) => { const yr = rangeYear(a, b); return `${dm(a, yr)} → ${dm(b, yr)} · ${t("chart.ratio.now", { n: CU.fmt.pct(m.ratio, 1) })}`; },   // the header figure is hidden once the panel is open
-      hint: m => t("chart.ratio.now", { n: CU.fmt.pct(m.ratio, 1) }), note: () => t("chart.ratio.note"),
+      label: (r, a, b, m) => { const yr = rangeYear(a, b); return `${dm(a, yr)} → ${dm(b, yr)} · ${t("chart.ratio.now", { n: CU.fmt.pct(m.ratio, 1, 7) })}`; },   // the header figure is hidden once the panel is open
+      hint: m => t("chart.ratio.now", { n: CU.fmt.pct(m.ratio, 1, 7) }), note: () => t("chart.ratio.note"),
       legend: () => `<ul class="legend chart-legend"><li><span class="dot" style="color:var(--blue)"></span><span class="lbl">${t("chart.ratio.day")}</span></li>`
         + `<li><span class="dot" style="color:var(--clay)"></span><span class="lbl">${t("chart.ratio.cum")}</span></li></ul>`,
       title: "chart.ratio.title",
     },
     tokens: {
       key: "tokens", span: 7 * DAY, minSpan: DAY, presets: [P("7d", 7 * DAY), P("14d", 14 * DAY), P("30d", 30 * DAY), P("all", 0)],
-      ready: m => m.tokens && m.tokens.days.length, noMini: true, title: "chart.tokens.title",
+      ready: m => m.tokens && m.tokens.days.length, noMini: true, html: true, title: "chart.tokens.title",
       domain: () => { const hi = Date.now(); return [hi - DAY, hi]; },
       plot: (m, a, b, s, lvl) => tokensPlot(m, a, b, s.span, lvl),
       label: () => "", hint: m => { const w = m.tokens.week, all = w.input + w.output + w.cache_read + w.cache_write;
         return t("chart.tokens.hit", { n: pc(w.cache_read, all) }); }, note: () => t("chart.tokens.note"), legend: () => "",
+    },
+    api: {
+      key: "api", span: 7 * DAY, minSpan: DAY, presets: [P("7d", 7 * DAY), P("14d", 14 * DAY), P("30d", 30 * DAY), P("all", 0)],
+      ready: m => m.tokens && m.tokens.days.some(d => d.models), noMini: true, html: true, title: "chart.api.title",
+      domain: () => { const hi = Date.now(); return [hi - DAY, hi]; },
+      plot: (m, a, b, s, lvl) => apiPlot(m, s.span, lvl),
+      label: () => "", hint: (m, r) => t("chart.api.hint", { n: usdD(r.total) }), note: () => t("chart.api.note"), legend: () => "",
     },
   };
 
@@ -208,7 +303,7 @@ window.CU = window.CU || {};
     const s = state(def), [lo, hi] = def.domain(m), [a, b] = win(s, lo, hi, def.minSpan), r = def.plot(m, a, b, s, lvl);
     return { s, lo, hi, a, b, r, label: def.label(r, a, b, m) };
   }
-  const pressed = (def, p, span, lo, hi, a, b) => def.key === "tokens" ? p === span : (p ? Math.abs((b - a) - Math.min(p, hi - lo)) < 1000 : b - a >= hi - lo - 1000);
+  const pressed = (def, p, span, lo, hi, a, b) => def.html ? p === span : (p ? Math.abs((b - a) - Math.min(p, hi - lo)) < 1000 : b - a >= hi - lo - 1000);
 
   /* overview below the chart: the whole history, the visible window highlighted */
   const mx = (ms, lo, hi) => L + (W - L - R) * (ms - lo) / (hi - lo);
@@ -234,11 +329,11 @@ window.CU = window.CU || {};
   function card(def, m, lvl) {
     const p = parts(def, m, lvl);
     if (lvl < 6) {                                                      // small version: always open, no range controls
-      const plot = def.key === "tokens" ? `<div class="plot">${p.r.svg}</div>` : `<svg class="plot" viewBox="0 0 ${W} ${HT}" role="img" aria-label="${t(def.title)}">${p.r.svg}</svg>`;
+      const plot = def.html ? `<div class="plot">${p.r.svg}</div>` : `<svg class="plot" viewBox="0 0 ${W} ${HT}" role="img" aria-label="${t(def.title)}">${p.r.svg}</svg>`;
       return `
       <section class="card chart lite" data-key="${def.key}" data-level="${lvl}">
         <div class="card-head"><h2>${t(def.title)}</h2><span class="hint">${def.hint(m, p.r)}</span>${qbtn(def.key)}</div>
-        ${plot}${def.key === "tokens" ? "" : def.legend()}
+        ${plot}${def.html ? "" : def.legend()}
         <p class="note" data-note="${def.key}">${def.note(m)}</p>
       </section>`;
     }
@@ -254,7 +349,7 @@ window.CU = window.CU || {};
       <details class="card chart" data-key="${def.key}" data-level="${lvl}">
         <summary><h2>${t(def.title)}</h2><span class="hint">${def.hint(m, p.r)}</span>${qbtn(def.key)}</summary>
         <div class="presets seg" role="group" aria-label="${t(def.title)}">${buttons}</div>
-        ${def.key === "tokens" ? `<div class="plot">${p.r.svg}</div>` : `<svg class="plot" viewBox="0 0 ${W} ${HT}" role="img" aria-label="${t(def.title)}">${p.r.svg}</svg>`}
+        ${def.html ? `<div class="plot">${p.r.svg}</div>` : `<svg class="plot" viewBox="0 0 ${W} ${HT}" role="img" aria-label="${t(def.title)}">${p.r.svg}</svg>`}
         ${mini}
         <p class="rlabel">${p.label}${def.noMini ? "" : ` <span class="note" data-note="${def.key}">${t("chart.range.hint")}</span>`}</p>
         ${def.legend()}
@@ -312,8 +407,8 @@ window.CU = window.CU || {};
   }
   function miniRatio(m, L) {
     const days = ratioDays(m), last = days.length ? days[days.length - 1] : null;
-    const figs = [`<b>${CU.fmt.pct(m.ratio, 1)}</b>`];
-    if (L >= 3 && last && last.ratio != null) figs.push(t("mini.ratio.day", { n: CU.fmt.pct(last.ratio, 1) }));
+    const figs = [`<b>${CU.fmt.pctH(m.ratio, 1, 7)}</b>`];
+    if (L >= 3 && last && last.ratio != null) figs.push(t("mini.ratio.day", { n: CU.fmt.pctH(last.ratio, 1, 7) }));
     let body = L < 2 ? `<div class="share"><span style="flex:0 0 ${Math.min(100, Math.max(m.ratio, 0)).toFixed(1)}%;background:var(--clay)"></span></div>` : "";   // level 1: a plain bar
     if (L >= 4) {
       const pts = days.filter(d => d.cum != null).slice(-30);
@@ -332,11 +427,11 @@ window.CU = window.CU || {};
     const mxv = Math.max(...v, 0), total = sum(v, x => x), pk = v.indexOf(mxv);
     if (!(total > 0)) return null;
     const hr = i => new Date(end - (23 - i) * H).getHours();
-    const tip = (x, i) => `${hr(i)} h · ${CU.fmt.pct(x, 1)}`;
+    const tip = (x, i) => `${hr(i)} h · ${CU.fmt.pct(x, 1, 5)}`;
     const body = L >= 4
       ? `<div class="hbars">${v.map((x, i) => `<span style="height:${Math.max(4, 100 * x / mxv).toFixed(0)}%" class="${i === pk ? "pk" : ""}" title="${tip(x, i)}"></span>`).join("")}</div>`
       : `<div class="heat">${v.map((x, i) => `<span style="${x > 0 ? "opacity:" + (0.25 + 0.75 * x / mxv).toFixed(2) : "background:var(--track)"}" class="${L >= 3 && i === pk ? "pk" : ""}" title="${tip(x, i)}"></span>`).join("")}</div>`;
-    const figs = [`<b>${CU.fmt.pct(total, 0)}</b> ${t("mini.hourly.24h")}`];
+    const figs = [`<b>${CU.fmt.pctH(total, 0, 5)}</b> ${t("mini.hourly.24h")}`];
     if (L >= 3) figs.push(t("mini.peak", { h: hr(pk) + " h" }));
     return { key: "hourly", title: t("mini.hourly"), body, figs: figs.join(" · ") };
   }
@@ -347,12 +442,21 @@ window.CU = window.CU || {};
     const figs = L >= 3 ? rows.slice(0, L >= 4 ? 3 : 1).map(r => `${esc(r.name)} <b>${CU.fmt.pct(r.share)}</b>`).join(" · ") : t("breakdown.count", { n: rows.length });
     return { key: "breakdown", title: t("mini.breakdown"), body: bar, figs: rows.length === 1 && L < 3 ? t("breakdown.count.one") : figs };
   }
+  function miniApi(m, L) {
+    if (!m.tokens || !CU.api) return null;
+    const week = CU.api.cost(m.tokens.days.filter(d => d.day >= new Date(Date.now() - 6 * DAY).toISOString().slice(0, 10)));
+    if (!(week.total > 0)) return null;
+    const R = CU.api.rates(m.tokens, m.breakdown), r = R.opus || R.sonnet, figs = [`<b>${usdD(week.total)}</b> ${t("mini.api.7d")}`];
+    if (L >= 3 && r) figs.push(`${usdD(r.usd)} ${t("chart.api.perPt")}`);
+    if (L >= 4 && r) figs.push(t("mini.api.left", { n: usdD(r.usd * (100 - m.seven.used)) }));
+    return { key: "api", title: t("mini.api"), body: "", figs: figs.join(" · ") };
+  }
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   /* panels: { tokens, ratio, hourly, breakdown } booleans (settings); the card is empty -> "" */
   CU.minis = function (m, L, panels = {}) {
     CU.lastModel = m;
     const on = key => panels[key] !== false;
-    const rows = [on("tokens") && miniTokens(m, L), on("ratio") && miniRatio(m, L), on("hourly") && miniHourly(m, L), on("breakdown") && miniBreakdown(m, L)].filter(Boolean);
+    const rows = [on("tokens") && miniTokens(m, L), on("ratio") && miniRatio(m, L), on("hourly") && miniHourly(m, L), on("breakdown") && miniBreakdown(m, L), on("api") && miniApi(m, L)].filter(Boolean);
     if (L < 2) {                                                           // level 1: the bars only, no text (still a tooltip on each cell)
       const bars = rows.filter(r => r.body);
       return bars.length ? `<section class="card minis lvl1" role="group" aria-label="${t("mini.aria")}">${bars.map(r => `<div class="mrow" data-mini="${r.key}" title="${r.title} · ${r.figs.replace(/<[^>]+>/g, "")}"><div class="mbody">${r.body}</div></div>`).join("")}</section>` : "";

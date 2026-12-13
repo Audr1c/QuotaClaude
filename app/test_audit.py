@@ -136,9 +136,11 @@ class ServerHardeningTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/web///evil.example/share/x")[0], 404)
 
     def test_a_page_of_another_site_cannot_read_our_files(self):
-        for path in ("/data/latest.js", "/data/latest.json", "/web/index.html", "/web/js/app.js"):
+        for path in ("/data/latest.js", "/data/latest.json"):
             self.assertEqual(self.request("GET", path, {"Sec-Fetch-Site": "cross-site"})[0], 403, path)
             self.assertEqual(self.request("GET", path, {"Sec-Fetch-Site": "same-site"})[0], 403, path)
+        for path in ("/web/index.html", "/web/js/app.js"):   # public app code, no data: served (installed PWA, see _app_file)
+            self.assertEqual(self.request("GET", path, {"Sec-Fetch-Site": "cross-site"})[0], 200, path)
         self.assertEqual(self.request("GET", "/web/index.html", {"Sec-Fetch-Site": "same-origin"})[0], 200)
         self.assertEqual(self.request("GET", "/web/index.html", {"Sec-Fetch-Site": "none"})[0], 200)
         self.assertEqual(self.request("GET", "/api/ping", {"Sec-Fetch-Site": "cross-site"})[0], 200)   # only says who we are
