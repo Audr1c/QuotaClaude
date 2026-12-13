@@ -12,6 +12,8 @@ Enregistre ton quota Claude **sur 5 heures** et **sur 7 jours** (% utilisé + he
 
 > **Non officiel.** Utilise un endpoint Anthropic non documenté (`/api/oauth/usage`) qui peut changer ou disparaître sans préavis.
 
+> **Mod compagnon : [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Des barres d'usage au-dessus du prompt dans l'application de bureau Claude (fenêtre de 5 h, semaine, contexte, avec un repère de rythme), aux mêmes couleurs. Installation : `/plugin marketplace add Audr1c/claude-plugins-marketplace` puis `/plugin install tracker-bars@audr1c`. Chacun marche sans l'autre.
+
 ## Démarrage rapide
 
 Rien à compiler : les lanceurs sont déjà dans le dépôt.

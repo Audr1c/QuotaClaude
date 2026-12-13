@@ -12,6 +12,8 @@ Logs your Claude **5-hour** and **7-day** quota (% used + reset times) to a CSV 
 
 > **Unofficial.** It uses an undocumented Anthropic endpoint (`/api/oauth/usage`) that may change or disappear without notice.
 
+> **Companion mod: [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Usage bars above the prompt in the Claude desktop app (5-hour window, week, context, with a pace marker), in the same colours. Install it with `/plugin marketplace add Audr1c/claude-plugins-marketplace` then `/plugin install tracker-bars@audr1c`. Each works without the other.
+
 ## Quick start
 
 You do not need to build anything: the launchers are already in the repository.
