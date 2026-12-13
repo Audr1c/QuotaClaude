@@ -117,7 +117,7 @@ window.CU = window.CU || {};
       firstAt: D.first_at || null,
       // per-product breakdown: share of what was used, and the equivalent in points of the weekly quota
       breakdown: D.breakdown && D.breakdown.rows
-        ? D.breakdown.rows.map(r => ({ name: r.name, share: r.pct || 0, quota: (r.pct || 0) * seven.used / 100, days: r.days || [] }))
+        ? D.breakdown.rows.map(r => ({ key: r.key, name: r.name, share: r.pct || 0, quota: (r.pct || 0) * seven.used / 100, days: r.days || [] }))
         : [],
     };
   };

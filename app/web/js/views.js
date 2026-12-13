@@ -5,9 +5,9 @@ window.CU = window.CU || {};
 (function (CU) {
   const BLUE = "var(--blue)", BLUE_INK = "var(--blue-ink)", CLAY = "var(--clay)", CLAY_INK = "var(--clay-ink)";
   const t = (k, v) => CU.t(k, v);
-  const pct = (v, d) => CU.fmt.pct(v, d);
+  const pct = (v, d, w) => CU.fmt.pct(v, d, w), pctH = (v, d, w) => CU.fmt.pctH(v, d, w);
   const num = (v, d) => CU.fmt.num(v, d);
-  const big = v => `${Math.round(v)}<tspan font-size="0.48em">%</tspan>`;
+  const big = (v, w) => `${Math.round(v)}<tspan font-size="0.48em">%</tspan><tspan font-size="0.3em" dy="-0.9em" fill-opacity="0.7">${w}</tspan>`;
 
   const pill = (st, prefix = "") => st ? `<span class="pill ${st.kind}">${prefix}${t("status." + st.kind, { n: st.n })}</span>` : "";
   const li = (kind, color, lbl, val) =>
@@ -27,16 +27,16 @@ window.CU = window.CU || {};
           label: t("card.five"),
           rings: [{ r: 118, width: 20, used: five.used, color: BLUE, limit: five.limit, time: CU.gaugeTime("five", five.reset && five.reset.getTime()),
                     markers: [{ v: five.pace, color: BLUE_INK }, { v: five.weekPace, color: CLAY_INK }] }],
-          center: [{ dy: 10, text: big(five.used), size: 56, serif: true },
+          center: [{ dy: 10, text: big(five.used, 5), size: 56, serif: true },
                    { dy: 36, text: t("gauge.used"), size: 13, fill: "var(--muted)" }],
           footer: resetText(five),
         })}
         <ul class="legend">
-          ${li("dot", BLUE, t("legend.used"), pct(five.used))}
-          ${li("tri", BLUE_INK, t("legend.pace5"), pct(five.pace))}
-          ${li("tri", CLAY_INK, t("legend.limit5"), pct(five.weekPace))}
-          ${li("sp", "", t("legend.max5"), pct(five.maxRate, 1) + t("unit.perhour"))}
-          ${li("sp", "", t("legend.advice5"), pct(five.paceRate, 1) + t("unit.perhour"))}
+          ${li("dot", BLUE, t("legend.used"), pctH(five.used, 0, 5))}
+          ${li("tri", BLUE_INK, t("legend.pace5"), pctH(five.pace, 0, 5))}
+          ${li("tri", CLAY_INK, t("legend.limit5"), pctH(five.weekPace, 0, 5))}
+          ${li("sp", "", t("legend.max5"), pctH(five.maxRate, 1, 5) + t("unit.perhour"))}
+          ${li("sp", "", t("legend.advice5"), pctH(five.paceRate, 1, 5) + t("unit.perhour"))}
         </ul>
       </section>`;
 
@@ -46,17 +46,17 @@ window.CU = window.CU || {};
         ${CU.gauge({
           label: t("card.seven"),
           rings: [{ r: 118, width: 20, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
-          center: [{ dy: 10, text: big(seven.used), size: 56, serif: true },
+          center: [{ dy: 10, text: big(seven.used, 7), size: 56, serif: true },
                    { dy: 36, text: t("gauge.used"), size: 13, fill: "var(--muted)" }],
           footer: resetText(seven),
         })}
         <ul class="legend">
-          ${li("dot", CLAY, t("legend.used"), pct(seven.used))}
-          ${li("tri", CLAY_INK, t(m.workHours ? "legend.pace7.work" : "legend.pace7"), pct(seven.pace))}
-          ${li("sp", "", t("legend.perday"), pct(seven.ratePerDay, 1) + " " + t("unit.perday"))}
+          ${li("dot", CLAY, t("legend.used"), pctH(seven.used, 0, 7))}
+          ${li("tri", CLAY_INK, t(m.workHours ? "legend.pace7.work" : "legend.pace7"), pctH(seven.pace, 0, 7))}
+          ${li("sp", "", t("legend.perday"), pctH(seven.ratePerDay, 1, 7) + " " + t("unit.perday"))}
           ${li("sp", "", t("legend.sessions"), "≈ " + num(seven.sessionsLeft))}
-          ${li("sp", "", t("legend.today"), pct(seven.todayLeft, 1))}
-          ${li("sp", "", t("legend.remaining"), pct(seven.remaining))}
+          ${li("sp", "", t("legend.today"), pctH(seven.todayLeft, 1, 7))}
+          ${li("sp", "", t("legend.remaining"), pctH(seven.remaining, 0, 7))}
         </ul>
       </section>`;
 
@@ -76,9 +76,9 @@ window.CU = window.CU || {};
       ],
       center: [
         { dy: -38, text: t("compact.label.five"), size: 10, fill: "var(--muted)", spacing: "1.2" },
-        { dy: -6, text: big(five.used), size: 34, fill: BLUE_INK, serif: true },
+        { dy: -6, text: big(five.used, 5), size: 34, fill: BLUE_INK, serif: true },
         { dy: 20, text: t("compact.label.seven"), size: 10, fill: "var(--muted)", spacing: "1.2" },
-        { dy: 52, text: big(seven.used), size: 34, fill: CLAY_INK, serif: true },
+        { dy: 52, text: big(seven.used, 7), size: 34, fill: CLAY_INK, serif: true },
       ],
     });
     const st5 = CU.status(five.used, five.pace), st7 = CU.status(seven.used, seven.pace);
@@ -92,14 +92,14 @@ window.CU = window.CU || {};
           <div><span class="dot" style="color:${CLAY}"></span>${t("compact.seven")}: ${resetText(seven)}</div>
         </div>
         <ul class="legend">
-          ${li("tri", BLUE_INK, t("compact.legend.pace5"), pct(five.pace))}
-          ${li("tri", CLAY_INK, t("compact.legend.limit5"), pct(five.weekPace))}
-          ${li("tri", CLAY_INK, t("compact.legend.pace7"), pct(seven.pace))}
+          ${li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5))}
+          ${li("tri", CLAY_INK, t("compact.legend.limit5"), pctH(five.weekPace, 0, 5))}
+          ${li("tri", CLAY_INK, t("compact.legend.pace7"), pctH(seven.pace, 0, 7))}
         </ul>
         <p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>
         <div class="stats">
-          <div><b>${pct(five.paceRate, 1)}</b><span>${t("stat.rate")}</span></div>
-          <div><b>${pct(seven.ratePerDay, 1)}</b><span>${t("stat.day")}</span></div>
+          <div><b>${pctH(five.paceRate, 1, 5)}</b><span>${t("stat.rate")}</span></div>
+          <div><b>${pctH(seven.ratePerDay, 1, 7)}</b><span>${t("stat.day")}</span></div>
           <div><b>≈ ${num(seven.sessionsLeft)}</b><span>${t("stat.windows")}</span></div>
         </div>
       </section>`;
@@ -109,18 +109,18 @@ window.CU = window.CU || {};
      1: the bars only (filled to the % used); 2: + the % written and the pace marker; 3: + when each window resets. */
   CU.strip = function (m, lvl) {
     const { five, seven } = m;
-    const row = (w, label, color, ink) => {
+    const row = (w, label, color, ink, win) => {
       const pace = lvl >= 2 && w.pace != null ? `<i class="pace" style="left:${Math.min(100, w.pace).toFixed(1)}%;color:${ink}"></i>` : "";
-      const tip = `${label} · ${pct(w.used)}${w.pace != null ? " · " + t("strip.pace", { n: pct(w.pace) }) : ""}`;
+      const tip = `${label} · ${pct(w.used, 0, win)}${w.pace != null ? " · " + t("strip.pace", { n: pct(w.pace, 0, win) }) : ""}`;
       return `<div class="srow" title="${tip}">
           ${lvl >= 2 ? `<span class="slabel">${label}</span>` : ""}
           <span class="sbar"><span class="sfill" style="width:${Math.min(100, w.used).toFixed(1)}%;background:${color}"></span>${pace}</span>
-          ${lvl >= 2 ? `<b style="color:${ink}">${pct(w.used)}</b>` : ""}
+          ${lvl >= 2 ? `<b style="color:${ink}">${pctH(w.used, 0, win)}</b>` : ""}
           ${lvl >= 3 ? `<span class="sreset">${resetText(w)}</span>` : ""}
         </div>`;
     };
     return `<section class="card strip lvl${lvl}" role="group" aria-label="${t("gauge.aria.compact")}">
-        ${row(five, t("compact.five"), BLUE, BLUE_INK)}${row(seven, t("compact.seven"), CLAY, CLAY_INK)}
+        ${row(five, t("compact.five"), BLUE, BLUE_INK, 5)}${row(seven, t("compact.seven"), CLAY, CLAY_INK, 7)}
       </section>`;
   };
 
@@ -171,7 +171,7 @@ window.CU = window.CU || {};
               <span class="q">${t("breakdown.quota", { n: num(r.quota) })}</span>
             </li>`).join("")}
         </ul>
-        <p class="note" data-note="breakdown">${t("breakdown.note", { pct: pct(m.seven.used) })} ${t("breakdown.days")}</p>
+        <p class="note" data-note="breakdown">${t("breakdown.note", { pct: pct(m.seven.used, 0, 7) })} ${t("breakdown.days")}</p>
       </details>`;
   };
 
@@ -180,27 +180,28 @@ window.CU = window.CU || {};
   CU.formulas = function (m) {
     const { five, seven } = m, H = 3600e3, dash = "—";
     const hl5 = five.left / H, dl7 = seven.left / (24 * H);
-    const p1 = v => v == null ? dash : pct(v, 1), n2 = v => v == null ? dash : num(v, 2);
+    const p1 = (v, w) => v == null ? dash : pctH(v, 1, w), n2 = v => v == null ? dash : num(v, 2);
     const w = m.workHours ? "slider" : "";             // rows that depend on the working-hours slider (only when it is on)
     const rows = [
-      ["used", "", "", `${p1(five.used)} / ${p1(seven.used)}`],
-      ["pace5", "", `(5 h − ${n2(hl5)} h) / 5 h`, p1(five.pace)],
+      ["used", "", "", `${p1(five.used, 5)} / ${p1(seven.used, 7)}`],
+      ["pace5", "", `(5 h − ${n2(hl5)} h) / 5 h`, p1(five.pace, 5)],
       w && ["start", "", "", seven.work && seven.work.startToday ? hhmm(seven.work.startToday.ms) + " " + (seven.work.startToday.auto ? t("f.start.auto") : t("f.start.def")) : dash],
-      [w ? "pace7" : "pace7.cal", w, seven.work ? `${n2(seven.work.elapsedH)} h / ${n2(seven.work.totalH)} h` : "", p1(seven.pace)],
-      ["ratio", "", m.ratioEstimated ? t("f.ratio.est", { pts: num(m.ratioPoints, 0) }) : t("f.ratio.def"), p1(m.ratio)],
-      ["u0", "", "", p1(seven.startUsed)],
+      [w ? "pace7" : "pace7.cal", w, seven.work ? `${n2(seven.work.elapsedH)} h / ${n2(seven.work.totalH)} h` : "", p1(seven.pace, 7)],
+      ["ratio", "", m.ratioEstimated ? t("f.ratio.est", { pts: num(m.ratioPoints, 0) }) : t("f.ratio.def"), p1(m.ratio, 7)],
+      ["u0", "", "", p1(seven.startUsed, 7)],
       ["days", "", "", n2(seven.daysLeft) + " d"],
-      ["budget", "", `(100 − ${p1(seven.startUsed)}) / ${n2(seven.daysLeft)}`, p1(seven.dailyBudget)],
-      ["l7", "", `${p1(seven.startUsed)} + ${p1(seven.dailyBudget)}`, p1(seven.limit)],
-      ["left", "", `max(0, ${p1(seven.limit)} − ${p1(seven.used)})`, p1(seven.todayLeft)],
-      ["l5", "", `${p1(five.used)} + ${p1(seven.todayLeft)} × 100 / ${p1(m.ratio)}`, p1(five.limit)],
-      ["rate", w, `${p1(seven.dailyBudget)} / ${m.hours} h × 100 / ${p1(m.ratio)}`, p1(five.paceRate) + t("unit.perhour")],
-      ["max", "", `(100 − ${p1(five.used)}) / ${n2(hl5)} h`, p1(five.maxRate) + t("unit.perhour")],
-      ["win", "", `(100 − ${p1(seven.used)}) / ${p1(m.ratio)}`, "≈ " + num(seven.sessionsLeft)],
+      ["budget", "", `(100 − ${p1(seven.startUsed, 7)}) / ${n2(seven.daysLeft)}`, p1(seven.dailyBudget, 7)],
+      ["l7", "", `${p1(seven.startUsed, 7)} + ${p1(seven.dailyBudget, 7)}`, p1(seven.limit, 7)],
+      ["left", "", `max(0, ${p1(seven.limit, 7)} − ${p1(seven.used, 7)})`, p1(seven.todayLeft, 7)],
+      ["l5", "", `${p1(five.used, 5)} + ${p1(seven.todayLeft, 7)} × 100 / ${p1(m.ratio, 7)}`, p1(five.limit, 5)],
+      ["rate", w, `${p1(seven.dailyBudget, 7)} / ${m.hours} h × 100 / ${p1(m.ratio, 7)}`, p1(five.paceRate, 5) + t("unit.perhour")],
+      ["max", "", `(100 − ${p1(five.used, 5)}) / ${n2(hl5)} h`, p1(five.maxRate, 5) + t("unit.perhour")],
+      ["win", "", `(100 − ${p1(seven.used, 7)}) / ${p1(m.ratio, 7)}`, "≈ " + num(seven.sessionsLeft)],
       ["share", "", "", ""],
     ].filter(Boolean);
     return `
         <p class="lead">${t(w ? "formulas.slider" : "formulas.slider.off")}</p>
+        <p class="lead">${t("formulas.win")}</p>
         <table class="eqs">
           ${rows.map(([id, flag, calc, val]) => `
             <tr${flag ? ' class="flag"' : ""}>
@@ -234,7 +235,8 @@ window.CU = window.CU || {};
     const breakdown = on("breakdown") ? CU.breakdown(m, opts.breakdownOpen) : "", two = opts.cols === 2 && lv >= 6;
     return `<div class="dash"><div class="col col-gauges">${gauges}${two ? hourly : ""}${breakdown}</div>`
       + `<div class="col col-charts">${two ? "" : hourly}${ratio}</div>`
-      + `<div class="col col-tokens">${hasCharts && on("tokens") ? open(CU.charts(m, ["tokens"], lv)) : ""}</div></div>`;
+      + `<div class="col col-tokens">${hasCharts && on("tokens") ? open(CU.charts(m, ["tokens"], lv)) : ""}`
+      + `${hasCharts && on("api") ? open(CU.charts(m, ["api"], lv)) : ""}</div></div>`;
   };
   /* automatic level: the widest one whose minimum width (px of content) is reached */
   CU.LEVEL_WIDTHS = [[0, 1], [200, 2], [280, 3], [360, 4], [480, 5], [760, 6]];

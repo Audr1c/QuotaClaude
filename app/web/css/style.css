@@ -7,18 +7,19 @@
   --sage: #6B7F52; --ok: #6B8F4E; --bad: #C2453B;
   --serif: "Tiempos Text", Georgia, "Times New Roman", serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl: 36%;   /* lightness of the red-to-green score text: dark enough on the light card */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #262624; --card: #30302E; --text: #F0EEE6; --muted: #A6A39A;
     --track: #44433F; --line: #3D3C38; --tick: #66645E; --hover: #3A3936;
-    --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6;
+    --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6; --sl: 62%;
   }
 }
 :root[data-theme="dark"] {
   --bg: #262624; --card: #30302E; --text: #F0EEE6; --muted: #A6A39A;
   --track: #44433F; --line: #3D3C38; --tick: #66645E; --hover: #3A3936;
-  --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6;
+  --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6; --sl: 62%;
 }
 
 * { box-sizing: border-box; }
@@ -116,6 +117,11 @@ h1 .accent { color: var(--clay); }
 .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .meta { color: var(--muted); font-size: 13px; }
 .meta.stale { color: var(--clay-ink); }
+/* small levels: the line stays, but short (no reading count) and smaller, allowed to wrap */
+body[data-level="1"] .meta, body[data-level="2"] .meta { font-size: 11px; white-space: normal; }
+body[data-level="1"] .meta .m-n, body[data-level="2"] .meta .m-n { display: none; }
+/* window marker after a %: 5 = 5-hour window, 7 = week (7-day window) */
+sup.win { font-size: 0.62em; line-height: 0; color: var(--muted); font-weight: 400; margin-left: 1px; vertical-align: super; }
 
 .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--track); }
 .seg button {
@@ -169,7 +175,6 @@ svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 .btn.small[aria-pressed="false"] { color: var(--muted); }
 /* small levels: the header keeps only what is needed to change level, read again and open "?" */
 body[data-level="1"] h1, body[data-level="2"] h1, body[data-level="3"] h1, body[data-level="4"] h1,
-body[data-level="1"] .meta, body[data-level="2"] .meta,
 body[data-level="1"] .lang, body[data-level="2"] .lang, body[data-level="3"] .lang, body[data-level="4"] .lang,
 body[data-level="1"] #refresh span, body[data-level="2"] #refresh span, body[data-level="3"] #refresh span, body[data-level="4"] #refresh span,
 body[data-level="1"] #how-open, body[data-level="1"] #refresh,
@@ -312,6 +317,7 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 .eqs.tokens tr:first-child td { color: var(--muted); font-size: 11px; border-top: 0; }
 .eqs.tokens td:nth-child(n+3) { text-align: right; }
 .eqs.tokens td.hits span + span { margin-left: 8px; }
+.eqs.tokens td.score { font-weight: 600; color: hsl(var(--h) 60% var(--sl)); }
 .eqs.tokens .dot { margin-right: 6px; }
 .tbar { display: flex; height: 9px; min-width: 60px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .tbar span { display: block; height: 100%; }
@@ -358,3 +364,11 @@ body[data-level="1"] #panels-open, body[data-level="2"] #panels-open { display: 
 .minis.lvl1 .mrow { grid-template-columns: minmax(0, 1fr); }
 .minis.lvl1 .share, .minis.lvl1 .heat { height: 8px; }
 .minis.lvl1 .heat { gap: 2px; }
+
+/* API cost card: 95 % intervals and the error bars */
+small.ci { color: var(--muted); font-weight: 400; font-size: 0.85em; white-space: nowrap; }
+.ebars { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
+.chart svg.ebars .lbl { font-size: 13px; fill: var(--text); }
+.chart svg.ebars .val { font-size: 13px; fill: var(--text); font-weight: 600; }
+.chart svg.ebars .none { font-size: 12px; fill: var(--muted); font-style: italic; }
+table.eqs td.none { color: var(--muted); font-style: italic; text-align: left; }

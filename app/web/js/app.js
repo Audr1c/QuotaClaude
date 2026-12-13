@@ -75,12 +75,21 @@
 
   /* ---------- rendering ---------- */
   const computeNow = () => CU.compute(window.CLAUDE_USAGE, Date.now(), { hoursPerDay: workOn ? hours : 24, workHours: workOn });
-  function setMeta(m) {                      // the "Updated … ago · next read in …" line
-    const due = pollerState && Date.parse(pollerState.next_at), wait = due - Date.now();
+  // The "Updated at 14:32:07 · 12 s ago · N readings · next in 18 s" line. setMeta() remembers the reading; drawMeta()
+  // repaints only this line from the clock, every second (no page rebuild).
+  let metaState = null;
+  function drawMeta() {
+    const el = $("meta"), m = metaState;
+    if (!m || !m.fetched) { el.textContent = "—"; return; }
+    const now = Date.now(), age = now - m.fetched.getTime();
+    const due = pollerState && Date.parse(pollerState.next_at), wait = due - now;
     const next = wait > -60e3 ? " · " + CU.t("meta.next", { left: wait < 60e3 ? Math.max(0, Math.round(wait / 1e3)) + " s" : CU.fmt.left(wait) }) : "";
-    $("meta").textContent = m.fetched ? CU.t("meta.updated", { ago: CU.fmt.left(m.age), n: m.samples }) + next : "—";
-    $("meta").classList.toggle("stale", m.age > 30 * 60e3);
+    const n = m.samples != null ? `<span class="m-n">${CU.t("meta.n", { n: m.samples })}</span>` : "";
+    el.innerHTML = CU.t("meta.updated", { at: CU.fmt.clock(m.fetched), ago: CU.fmt.ago(age) }) + n + `<span class="m-next">${next}</span>`;
+    el.classList.toggle("stale", age > 30 * 60e3);
   }
+  function setMeta(m) { metaState = m; drawMeta(); }
+  setInterval(drawMeta, 1e3);
   // Everything render() depends on besides the clock: if it is unchanged, the periodic tick can skip the rebuild.
   const signature = () => {
     const D = window.CLAUDE_USAGE || {};
@@ -97,7 +106,7 @@
       $("app").innerHTML = `<div class="card empty">${CU.t("empty")}</div>`;
       err.hidden = !(D && D.error);
       if (D && D.error) err.innerHTML = errorHtml(D.error_code, D.error, D.diagnostics);
-      $("meta").textContent = "—";
+      metaState = null; $("meta").textContent = "—";
       return;
     }
     const restoreFocus = CU.captureFocus($("app"));          // the page is rebuilt below: keep the keyboard focus where it was
@@ -311,7 +320,7 @@
   }
 
   /* ---------- panels: which panels are shown, apart from the detail level (shared like the other settings) ---------- */
-  const PANEL_KEYS = ["gauges", "tokens", "ratio", "hourly", "breakdown"], pdlg = $("panels-dlg");
+  const PANEL_KEYS = ["gauges", "tokens", "ratio", "hourly", "breakdown", "api"], pdlg = $("panels-dlg");
   function panelsBody() {
     $("panels-body").innerHTML = PANEL_KEYS.map(k => `<label class="switch row"><input type="checkbox" data-panel="${k}"${panels[k] === false ? "" : " checked"}>`
       + `<span class="knob" aria-hidden="true"></span><span class="switch-label">${CU.t("panels.k." + k)}<small>${CU.t("panels.d." + k)}</small></span></label>`).join("")
