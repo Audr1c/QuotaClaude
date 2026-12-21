@@ -138,12 +138,18 @@ window.CU = window.CU || {};
   const stack = (types, key, tot, label) => `<div class="share">${types.map(x => x[key] > 0 ?
     `<span style="flex-grow:${x[key]};background:${x.color}" title="${t("chart.tokens.t." + x.id)} · ${pc(x[key], tot)} ${label}"></span>` : "").join("")}</div>`;
 
-  /* Per-day optimisation score (0-1): efficiency (tokens per %7) against the volume-weighted average, softened for small days. */
+  /* The weekly % a day's Code tokens paid for: Claude Code's own part when the per-product split is known (the
+     transcripts hold no chat tokens), else the whole rise of that day. The rest is the chats (and Cowork). */
+  const codePct = d => d.d7_code != null ? d.d7_code : d.d7;
+  const pct7 = v => CU.fmt.pct(v, v < 1 ? 1 : 0, 7);
+  const chatPct = d => d.d7_code != null && d.d7 > 0 ? Math.max(0, d.d7 - d.d7_code) : null;
+  /* Per-day optimisation score (0-1): efficiency (tokens per %7 of Code) against the volume-weighted average, softened for small days. */
   function scoreModel(days) {
-    const ds = days.filter(d => d.d7 > 0);
+    const n = d => sum(tokenTypes(d), x => x.n);
+    const ds = days.filter(d => codePct(d) > 0 && n(d) > 0);
     if (!ds.length) return null;
-    const n = d => sum(tokenTypes(d), x => x.n), tn = sum(ds, n), td = sum(ds, d => d.d7);
-    const v = ds.map(d => d.d7).sort((p, q) => p - q), h = v.length >> 1;
+    const tn = sum(ds, n), td = sum(ds, codePct);
+    const v = ds.map(codePct).sort((p, q) => p - q), h = v.length >> 1;
     const refVol = v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
     return tn > 0 ? { ref: tn / td, refVol } : null;
   }
@@ -173,10 +179,11 @@ window.CU = window.CU || {};
     const maxCost = Math.max(...days.map(d => sum(tokenTypes(d), x => x.cost)), 1);
     const sc = scoreModel(days);
     const drows = days.map(d => {
-      const ty = tokenTypes(d), n = sum(ty, x => x.n), c = sum(ty, x => x.cost);
+      const ty = tokenTypes(d), n = sum(ty, x => x.n), c = sum(ty, x => x.cost), p7 = codePct(d), chat = chatPct(d);
       const bar = ty.map(x => `<span style="width:${(x.cost / maxCost * 100).toFixed(1)}%;background:${x.color}" title="${t("chart.tokens.t." + x.id)} · ${k(x.n)} · ${pc(x.cost, c)} ${t("chart.tokens.ofcost")}"></span>`).join("");
       return `<tr><th>${dm(Date.parse(d.day + "T12:00:00Z"))}</th><td><span class="tbar">${bar}</span></td><td>${k(n)}</td>`
-        + `<td>${pc(d.cache_read, n)}</td><td>${k(c)}</td><td>${d.d7 ? CU.fmt.pct(d.d7, 0, 7) : "—"}</td><td>${d.d7 ? k(n / d.d7) : "—"}</td>${scoreCell(sc, n, d.d7)}</tr>`;
+        + `<td>${pc(d.cache_read, n)}</td><td>${n > 0 ? k(c) : "—"}</td><td>${p7 >= 0.05 ? pct7(p7) : "—"}</td>`
+        + `<td>${chat >= 0.05 ? pct7(chat) : "—"}</td><td>${p7 && n > 0 ? k(n / p7) : "—"}</td>${scoreCell(sc, n, p7)}</tr>`;
     }).join("");
     const statsHtml = `
         <div class="stats">
@@ -192,7 +199,7 @@ window.CU = window.CU || {};
         <p class="note" data-note="tokens">${t("chart.tokens.hitnote")}</p>`;
     return { svg: statsHtml + tables + `
         <h3 class="sub">${t("chart.tokens.byday")}</h3>
-        <div class="hscroll"><table class="eqs tokens"><tr><th></th><td></td><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.cache")}</td><td>${t("chart.tokens.c.cost")}</td><td>${t("chart.tokens.c.week")}</td><td>${t("chart.tokens.c.eff")}</td><td>${t("chart.tokens.c.score")}</td></tr>${drows}</table></div>
+        <div class="hscroll"><table class="eqs tokens"><tr><th></th><td></td><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.cache")}</td><td>${t("chart.tokens.c.cost")}</td><td>${t("chart.tokens.c.week")}</td><td>${t("chart.tokens.c.chat")}</td><td>${t("chart.tokens.c.eff")}</td><td>${t("chart.tokens.c.score")}</td></tr>${drows}</table></div>
         <p class="note" data-note="tokens">${t("chart.tokens.effnote", { ref: sc ? k(sc.ref) : "—" })}</p>` };
   }
 

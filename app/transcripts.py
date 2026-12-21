@@ -221,10 +221,15 @@ def _sum(a: list, b: list) -> None:
         a[i] += x
 
 
-def summary(st: dict, now: datetime, d7_by_day: dict | None = None, days: int = 120) -> dict:
+def summary(st: dict, now: datetime, d7_by_day: dict | None = None, code_by_day: dict | None = None,
+            days: int = 120) -> dict:
     """What the widget shows. Per UTC day: totals, per model and per agent kind ("main" / "sub"), with the weekly %
-    of that day. Counters are [input, output, cache_read, cache_write, messages, thinking, cache_write_1h]."""
+    of that day (`d7`, every product) and Claude Code's part of it (`d7_code`, None when the per-product split is
+    unknown that day). Tokens per % use Code's part when known: the transcripts hold no chat tokens.
+    Days with a weekly rise but no Code tokens (chat only) are listed too, with zero counters.
+    Counters are [input, output, cache_read, cache_write, messages, thinking, cache_write_1h]."""
     d7_by_day = d7_by_day or {}
+    code_by_day = code_by_day or {}
     per_day: dict = {}
     cut7 = (now - timedelta(hours=24 * 7)).strftime("%Y-%m-%dT%H:00:00Z")
     week = [0] * 7
@@ -238,20 +243,22 @@ def summary(st: dict, now: datetime, d7_by_day: dict | None = None, days: int = 
             _sum(week, v)
             _sum(week_agents.setdefault(agent, [0] * 7), v)
     out_days = []
-    for day in sorted(per_day)[-days:]:
+    for day in sorted(set(per_day) | {d for d, v in d7_by_day.items() if v and v > 0})[-days:]:
         tot = [0] * 7
-        for v in per_day[day]["models"].values():
+        pd = per_day.get(day, {"models": {}, "agents": {}})
+        for v in pd["models"].values():
             _sum(tot, v)
-        d7 = d7_by_day.get(day)
+        d7, code = d7_by_day.get(day), code_by_day.get(day)
+        own = code if code is not None else d7      # the % that the counted tokens actually paid for
         fresh = tot[0] + tot[1] + tot[3]            # tokens that cost real work (cache reads are nearly free)
         out_days.append({
             "day": day, "input": tot[0], "output": tot[1], "cache_read": tot[2], "cache_write": tot[3], "messages": tot[4],
             "thinking": tot[5], "cache_write_1h": tot[6], "cache_hit": cache_hit(tot[0], tot[2], tot[3]), "d7": d7,
-            "tokens_per_pct": round(fresh / d7) if d7 and d7 > 0 else None,
-            "models": {m: v for m, v in per_day[day]["models"].items() if any(v)},
-            "agents": {a: v for a, v in per_day[day]["agents"].items() if any(v)},
+            "d7_code": code, "tokens_per_pct": round(fresh / own) if own and own > 0 and fresh else None,
+            "models": {m: v for m, v in pd["models"].items() if any(v)},
+            "agents": {a: v for a, v in pd["agents"].items() if any(v)},
         })
-    wd7 = sum(d7_by_day.get(x["day"]) or 0 for x in out_days if x["day"] >= cut7[:10])
+    wd7 = sum((x["d7_code"] if x["d7_code"] is not None else x["d7"]) or 0 for x in out_days if x["day"] >= cut7[:10])
     wfresh = week[0] + week[1] + week[3]
     sub = week_agents.get("sub", [0] * 7)
     return {

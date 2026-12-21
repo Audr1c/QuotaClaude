@@ -401,6 +401,52 @@ class TranscriptsTest(unittest.TestCase):
             self.assertEqual(s["days"][0]["tokens_per_pct"], round((4 + 57 + 100) / 2))
             self.assertEqual(s["days"][0]["models"]["m1"], [4, 57, 900, 100, 2, 0, 0])
 
+    def test_tokens_per_pct_use_code_part_and_chat_days_are_listed(self):
+        import transcripts as T
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            root, data = Path(a), Path(b)
+            (root / "s.jsonl").write_text(self.line("a", "10", 98, cw=100), encoding="utf-8")
+            st = T.scan(data, root)
+            s = T.summary(st, datetime(2026, 11, 6, 12, tzinfo=timezone.utc),
+                          {"2026-11-05": 10.0, "2026-11-06": 5.0}, {"2026-11-05": 2.0, "2026-11-06": 0.0})
+            d5, d6 = s["days"]
+            self.assertEqual((d5["d7"], d5["d7_code"], d5["tokens_per_pct"]), (10.0, 2.0, 100))   # 200 fresh / 2 %
+            self.assertEqual((d6["day"], d6["output"], d6["d7_code"], d6["tokens_per_pct"]), ("2026-11-06", 0, 0.0, None))
+            self.assertEqual(s["week"]["tokens_per_pct"], 100)
+
+
+class ProductByDayTest(unittest.TestCase):
+    """Claude Code's part of the weekly %, per UTC day, from the per-product shares."""
+    R = "2026-12-16T02:00:00+00:00"
+
+    def row(self, ts, d7, reset=None):
+        return {"timestamp": ts, "seven_day_pct": d7, "seven_day_resets_at": reset or self.R}
+
+    def snap(self, ts, d7, code):
+        return {"t": cu.parse_dt(ts), "d7": d7, "reset": cu.parse_dt(self.R), "shares": {"claude_code": code, "chat": 100 - code}}
+
+    def test_split_between_records_and_after_the_last(self):
+        rows = [self.row("2026-12-13T10:00:00+00:00", 40), self.row("2026-12-13T11:00:00+00:00", 50),
+                self.row("2026-12-14T09:00:00+00:00", 60), self.row("2026-12-14T10:00:00+00:00", 70)]
+        snaps = [self.snap("2026-12-13T10:00:00+00:00", 40, 50), self.snap("2026-12-13T11:00:00+00:00", 50, 60),
+                 self.snap("2026-12-14T09:00:00+00:00", 60, 50)]
+        # Code quota: 20 at 40 %, 30 at 50 %, 30 at 60 % (a chat-only rise), then 50 % of each new point
+        self.assertEqual(cu.product_by_day(rows, snaps), {"2026-12-13": 10.0, "2026-12-14": 5.0})
+
+    def test_rounded_shares_never_give_more_than_the_rise_or_less_than_zero(self):
+        rows = [self.row("2026-12-13T10:00:00+00:00", 73), self.row("2026-12-13T11:00:00+00:00", 74),
+                self.row("2026-12-13T12:00:00+00:00", 75)]
+        snaps = [self.snap("2026-12-13T10:00:00+00:00", 73, 17), self.snap("2026-12-13T11:00:00+00:00", 74, 16),
+                 self.snap("2026-12-13T12:00:00+00:00", 75, 100)]
+        self.assertEqual(cu.product_by_day(rows, snaps), {"2026-12-13": 1.0})                # 0 (clamped) + 1 (clamped)
+
+    def test_day_without_any_record_is_left_out(self):
+        rows = [self.row("2026-12-13T10:00:00+00:00", 40), self.row("2026-12-13T11:00:00+00:00", 50, "2026-12-16T02:00:00+00:00"),
+                self.row("2026-12-17T10:00:00+00:00", 1, "2026-12-23T02:00:00+00:00"),
+                self.row("2026-12-17T11:00:00+00:00", 5, "2026-12-23T02:00:00+00:00")]
+        snaps = [self.snap("2026-12-13T11:00:00+00:00", 50, 40)]
+        self.assertEqual(cu.product_by_day(rows, snaps), {"2026-12-13": 4.0})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

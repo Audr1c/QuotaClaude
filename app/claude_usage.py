@@ -304,6 +304,55 @@ def weekly_by_day(rows: list[dict]) -> dict:
     return out
 
 
+def product_by_day(rows: list[dict], snaps: list[dict], key: str = "claude_code") -> dict:
+    """
+    Weekly % consumed by ONE product (Claude Code by default) per UTC day, from the per-product shares (breakdown.csv).
+
+    Why: the transcripts only hold Claude Code's tokens, while the week's % also counts the chats (and Cowork).
+    Dividing Code tokens by the whole rise made chat days look wasteful; the product's own points fix that.
+    How: in each weekly window the product's cumulative quota (share x week used / 100 at each record) is a curve
+    over the week's %; every rise between two readings (usage.csv) gets the rise of that curve over the same span,
+    kept between 0 and the rise itself (the shares are rounded to 1 %). After the window's last record the last share
+    is carried on. A day with a rise in a window without any record is left out: nothing tells its products apart.
+    """
+    windows: list[tuple[datetime, list]] = []               # [(reset, [(d7, product quota, share)])], records in time order
+    for s in snaps:
+        if s["reset"] is None or s["d7"] is None:
+            continue
+        w = next((pts for r, pts in windows if _same(r, s["reset"])), None)
+        if w is None:
+            w = []
+            windows.append((s["reset"], w))
+        share = s["shares"].get(key) or 0.0
+        w.append((s["d7"], share * s["d7"] / 100.0, share))
+
+    def curve(pts: list, x: float) -> float:
+        lo = (0.0, 0.0, pts[0][2])                          # the window starts at 0 % for every product
+        for p in pts:
+            if p[0] > x:                                    # lo[0] <= x < p[0]: interpolate on the week's %
+                return lo[1] + (x - lo[0]) / (p[0] - lo[0]) * (p[1] - lo[1])
+            lo = p
+        return lo[1] + (x - lo[0]) * lo[2] / 100.0
+
+    out: dict = {}
+    missing: set = set()
+    last = None
+    for a, b in zip(rows, rows[1:]):
+        a7, b7 = num(a.get("seven_day_pct")), num(b.get("seven_day_pct"))
+        reset = parse_dt(b.get("seven_day_resets_at"))
+        if None in (a7, b7) or b7 <= a7 or not _same(parse_dt(a.get("seven_day_resets_at")), reset):
+            continue
+        day = b["timestamp"][:10]
+        if last is None or not _same(last[0], reset):
+            last = next(((r, pts) for r, pts in windows if _same(r, reset)), None)
+        if last is None:
+            missing.add(day)
+            continue
+        part = curve(last[1], b7) - curve(last[1], a7)
+        out[day] = out.get(day, 0.0) + min(max(part, 0.0), b7 - a7)
+    return {d: round(v, 2) for d, v in out.items() if d not in missing}
+
+
 def tokens_state(data_dir: Path, rows: list[dict], now: datetime):
     """Token counters from the local transcripts (see transcripts.py), only for the real data folder.
     Never lets a problem there break a quota reading."""
@@ -313,7 +362,8 @@ def tokens_state(data_dir: Path, rows: list[dict], now: datetime):
         import importlib
         import transcripts
         transcripts = importlib.reload(transcripts)      # the poller is long-lived: pick up script updates like it does for this file
-        return transcripts.summary(transcripts.scan(data_dir), now, weekly_by_day(rows))
+        code = product_by_day(rows, load_breakdown_history(data_dir / "breakdown.csv"))
+        return transcripts.summary(transcripts.scan(data_dir), now, weekly_by_day(rows), code)
     except Exception as e:                      # unreadable folder, odd file: log the type only, never a line of a transcript
         log(data_dir, f"transcripts: {type(e).__name__}")
         return None
