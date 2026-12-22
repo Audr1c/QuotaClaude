@@ -27,6 +27,7 @@ Contraintes communes : l'endpoint `GET /api/oauth/usage` n'est pas documenté (i
 | ✅ | Panneau « Tokens et cache » : 4 types de tokens (entrée fraîche, écriture de cache, lecture de cache, sortie), part des tokens contre part du coût relatif, économie du cache, vue par jour | 1.1.0 |
 | ✅ | Audit de sécurité du serveur et étude des ressources (rapport local `AUDIT-1.1.0.md`, non versionné) | 1.1.0 |
 | ✅ | Corrections de l'audit : messages comptés une fois, noms de projets hachés, chemins UNC refusés, lecture inter-sites de `/data/` refusée (`Sec-Fetch-Site`), Origin obligatoire sur `POST /api/refresh` et un seul vrai relevé toutes les 20 s, en-têtes CSP / nosniff / frame, plus de nom de compte dans les diagnostics, noms de produits échappés, plage « Tout » non tronquée, mini-vue utilisable au clavier | 1.1.1 |
+| ✅ | « Tokens et cache » par jour : part Code et part chat du %⁷ (`d7_code`, tirée de la répartition par produit), tokens / %⁷ et score calculés sur la seule part Code, jours de chat seul affichés ; la valeur d'un %⁷ en dollars utilise aussi la part Code | à venir |
 
 Ce qui était vérifié et correct dès la 1.1.0 : écoute sur `127.0.0.1` seulement, contrôle `Host` (DNS rebinding), liste blanche de trois fichiers servis dans `data/`, aucun jeton dans les réponses, les logs, `errors.json` ou `last_response.json`.
 

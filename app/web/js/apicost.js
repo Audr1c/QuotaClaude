@@ -76,7 +76,7 @@ window.CU = window.CU || {};
     for (const r of breakdown || []) if (r.key === "claude_code" || r.name === "Claude Code") for (const x of r.days || []) cc.set(x.day, +x.pts);
     const rows = [];
     for (const d of (tokens && tokens.days) || []) {
-      const pts = cc.has(d.day) ? cc.get(d.day) : d.d7, c = cost([d]);
+      const pts = d.d7_code != null ? d.d7_code : cc.has(d.day) ? cc.get(d.day) : d.d7, c = cost([d]);
       if (!(pts >= 3) || !(c.total > 0) || c.other > c.total * 0.05) continue;
       rows.push({ day: d.day, pts, x: FAMS.map(f => c[f]), total: c.total });
     }
