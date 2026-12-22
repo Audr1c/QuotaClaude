@@ -249,5 +249,30 @@ class ChartRangeTests(unittest.TestCase):
             self.assertEqual(x["total"], x["expected"], days)          # not one hour of usage dropped by a long range
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TokensTableTests(unittest.TestCase):
+    SCRIPT = """
+      global.window = global; global.localStorage = { getItem() { return null; }, setItem() {} };
+      global.document = { documentElement: {}, querySelectorAll() { return []; }, addEventListener() {} };
+      global.navigator = { language: "en" };
+      for (const f of ["i18n", "model", "charts"]) require(process.argv[2] + "/web/js/" + f + ".js");
+      const day = (d, out, d7, d7_code) => ({ day: d, input: 0, output: out, cache_read: 0, cache_write: 0, cache_write_1h: 0, d7, d7_code });
+      const days = [day("2026-10-01", 0, 9, null), day("2026-10-02", 900, 9, null), day("2026-12-15", 500, 23, 5)];
+      const html = CU.charts.internals.tokensPlot({ tokens: { days } }, 0, 0, null).svg;
+      const rows = html.slice(html.lastIndexOf("<table")).split("<tr>").slice(2).reverse();
+      console.log(JSON.stringify(rows.map(r => [...r.matchAll(/<td[^>]*>(.*?)<\\/td>/g)].map(x => x[1]))));
+    """
+
+    def test_unknown_split_is_a_dash_not_code_usage(self):
+        app = str(Path(__file__).resolve().parent)
+        r = subprocess.run(["node", "-", app], input=self.SCRIPT, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        chat_only, code_no_split, split = json.loads(r.stdout)          # cells: bar, tokens, cache, cost, Code %, chat %, tokens / %, score
+        self.assertEqual(chat_only[4:], ["\u2014"] * 4)
+        self.assertEqual(code_no_split[4:6], ["\u2014"] * 2)
+        self.assertNotEqual(code_no_split[6], "\u2014")                 # the efficiency still falls back on the day's total
+        self.assertTrue(split[4].startswith("5") and split[5].startswith("18"), split)
+
+
 if __name__ == "__main__":
     unittest.main()

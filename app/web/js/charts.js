@@ -142,6 +142,9 @@ window.CU = window.CU || {};
      transcripts hold no chat tokens), else the whole rise of that day. The rest is the chats (and Cowork). */
   const codePct = d => d.d7_code != null ? d.d7_code : d.d7;
   const pct7 = v => CU.fmt.pct(v, v < 1 ? 1 : 0, 7);
+  /* Unknown split (before breakdown.csv existed): a dash, with the day's total in the tooltip, never the whole rise as Code's. */
+  const codeCell = d => d.d7_code == null && d.d7 > 0 ? `<td title="${t("chart.tokens.nosplit", { p: pct7(d.d7) })}">—</td>`
+    : `<td>${d.d7_code >= 0.05 ? pct7(d.d7_code) : "—"}</td>`;
   const chatPct = d => d.d7_code != null && d.d7 > 0 ? Math.max(0, d.d7 - d.d7_code) : null;
   /* Per-day optimisation score (0-1): efficiency (tokens per %7 of Code) against the volume-weighted average, softened for small days. */
   function scoreModel(days) {
@@ -182,7 +185,7 @@ window.CU = window.CU || {};
       const ty = tokenTypes(d), n = sum(ty, x => x.n), c = sum(ty, x => x.cost), p7 = codePct(d), chat = chatPct(d);
       const bar = ty.map(x => `<span style="width:${(x.cost / maxCost * 100).toFixed(1)}%;background:${x.color}" title="${t("chart.tokens.t." + x.id)} · ${k(x.n)} · ${pc(x.cost, c)} ${t("chart.tokens.ofcost")}"></span>`).join("");
       return `<tr><th>${dm(Date.parse(d.day + "T12:00:00Z"))}</th><td><span class="tbar">${bar}</span></td><td>${k(n)}</td>`
-        + `<td>${pc(d.cache_read, n)}</td><td>${n > 0 ? k(c) : "—"}</td><td>${p7 >= 0.05 ? pct7(p7) : "—"}</td>`
+        + `<td>${pc(d.cache_read, n)}</td><td>${n > 0 ? k(c) : "—"}</td>${codeCell(d)}`
         + `<td>${chat >= 0.05 ? pct7(chat) : "—"}</td><td>${p7 && n > 0 ? k(n / p7) : "—"}</td>${scoreCell(sc, n, p7)}</tr>`;
     }).join("");
     const statsHtml = `
@@ -387,7 +390,7 @@ window.CU = window.CU || {};
     CU.lastModel = m;
     return Object.values(DEFS).filter(d => (!keys || keys.includes(d.key)) && d.ready(m)).map(d => card(d, m, lvl)).join("");
   };
-  CU.charts.internals = { hourlyBuckets, bucketHours };                 // for the tests (test_audit.py)
+  CU.charts.internals = { tokensPlot, hourlyBuckets, bucketHours };                 // for the tests (test_audit.py)
   CU.chartsAfterRender = function (root) {                              // window rectangles need the overview to exist
     const m = CU.lastModel;
     root.querySelectorAll(".chart").forEach(el => {
