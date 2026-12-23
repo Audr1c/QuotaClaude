@@ -98,6 +98,9 @@ window.CU = window.CU || {};
     five.paceRate = seven.ratePerHour * 100 / ratio;          // 5h-% per hour at the weekly pace
 
 
+    five.has = !!D.five_hour && D.five_hour.pct != null;      // some plans have no 5-hour limit: nothing about it is shown
+
+    const promo = D.promo && Date.parse(D.promo.start) <= now && now < Date.parse(D.promo.end) ? D.promo : null;
     const fetched = D.fetched_at ? Date.parse(D.fetched_at) : null;
     return {
       five, seven, ratio, hours,
@@ -107,6 +110,9 @@ window.CU = window.CU || {};
       samples: D.samples,
       fetched: fetched ? new Date(fetched) : null,
       age: fetched ? now - fetched : Infinity,
+      plan: D.plan || null,
+      promo,                               // the offer that runs now (plans.py): { id, mult, start, end }
+      mult: promo ? promo.mult : 1,        // base points per displayed point
       error: D.error,
       errorCode: D.error_code,
       diagnostics: D.diagnostics || null,

@@ -13,6 +13,8 @@ window.CU = window.CU || {};
   const li = (kind, color, lbl, val) =>
     `<li><span class="${kind}" style="color:${color || "inherit"}"></span><span class="lbl">${lbl}</span>`
     + `<b${kind === "sp" ? "" : ` style="color:${color}"`}>${val}</b></li>`;
+  /* the running promotion, next to the title of the week's gauge */
+  const promoPill = m => m.promo ? `<span class="pill promo" title="${t("promo.tip", { n: m.mult, end: CU.fmt.dayTime(new Date(m.promo.end)) })}">${t("promo.pill", { n: m.mult, end: CU.fmt.day(new Date(m.promo.end)) })}</span>` : "";
   const resetText = w => w.active
     ? t("reset.in", { left: CU.fmt.left(w.left), when: CU.fmt.when(w.reset) })
     : t("reset.none");
@@ -42,7 +44,7 @@ window.CU = window.CU || {};
 
     const card7 = `
       <section class="card">
-        <div class="card-head"><h2>${t("card.seven")}</h2>${pill(CU.status(seven.used, seven.pace))}</div>
+        <div class="card-head"><h2>${t("card.seven")}</h2><div class="pills">${promoPill(m)}${pill(CU.status(seven.used, seven.pace))}</div></div>
         ${CU.gauge({
           label: t("card.seven"),
           rings: [{ r: 118, width: 20, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
@@ -54,27 +56,28 @@ window.CU = window.CU || {};
           ${li("dot", CLAY, t("legend.used"), pctH(seven.used, 0, 7))}
           ${li("tri", CLAY_INK, t(m.workHours ? "legend.pace7.work" : "legend.pace7"), pctH(seven.pace, 0, 7))}
           ${li("sp", "", t("legend.perday"), pctH(seven.ratePerDay, 1, 7) + " " + t("unit.perday"))}
-          ${li("sp", "", t("legend.sessions"), "≈ " + num(seven.sessionsLeft))}
+          ${five.has ? li("sp", "", t("legend.sessions"), "≈ " + num(seven.sessionsLeft)) : ""}
           ${li("sp", "", t("legend.today"), pctH(seven.todayLeft, 1, 7))}
           ${li("sp", "", t("legend.remaining"), pctH(seven.remaining, 0, 7))}
         </ul>
       </section>`;
 
-    return `<div class="grid">${card5}${card7}</div><p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>`;
+    return `<div class="grid">${five.has ? card5 : ""}${card7}</div><p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>`;
   }
 
   /* ---------------- compact view: one block, two concentric rings ---------------- */
   function compact(m) {
     const { five, seven } = m;
     const svg = CU.gauge({
-      label: t("gauge.aria.compact"),
+      label: t(five.has ? "gauge.aria.compact" : "card.seven"),
       rings: [
         { r: 126, width: 16, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK, side: "out" }] },
-        { r: 92, width: 16, used: five.used, color: BLUE, limit: five.limit,
+        five.has && { r: 92, width: 16, used: five.used, color: BLUE, limit: five.limit,
           time: Object.assign({ side: "in" }, CU.gaugeTime("five", five.reset && five.reset.getTime(), false)),
           markers: [{ v: five.pace, color: BLUE_INK, side: "in" }, { v: five.weekPace, color: CLAY_INK, side: "out" }] },
-      ],
-      center: [
+      ].filter(Boolean),
+      center: !five.has ? [{ dy: 10, text: big(seven.used, 7), size: 48, fill: CLAY_INK, serif: true },
+                           { dy: 36, text: t("compact.label.seven"), size: 10, fill: "var(--muted)", spacing: "1.2" }] : [
         { dy: -38, text: t("compact.label.five"), size: 10, fill: "var(--muted)", spacing: "1.2" },
         { dy: -6, text: big(five.used, 5), size: 34, fill: BLUE_INK, serif: true },
         { dy: 20, text: t("compact.label.seven"), size: 10, fill: "var(--muted)", spacing: "1.2" },
@@ -85,22 +88,21 @@ window.CU = window.CU || {};
     return `
       <section class="card compact">
         <div class="card-head"><h2>${t("card.compact")}</h2>
-          <div class="pills">${pill(st5, t("compact.five") + " · ")}${pill(st7, t("compact.seven") + " · ")}</div></div>
+          <div class="pills">${promoPill(m)}${five.has ? pill(st5, t("compact.five") + " · ") : ""}${pill(st7, t("compact.seven") + " · ")}</div></div>
         ${svg}
         <div class="resets">
-          <div><span class="dot" style="color:${BLUE}"></span>${t("compact.five")}: ${resetText(five)}</div>
+          ${five.has ? `<div><span class="dot" style="color:${BLUE}"></span>${t("compact.five")}: ${resetText(five)}</div>` : ""}
           <div><span class="dot" style="color:${CLAY}"></span>${t("compact.seven")}: ${resetText(seven)}</div>
         </div>
         <ul class="legend">
-          ${li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5))}
-          ${li("tri", CLAY_INK, t("compact.legend.limit5"), pctH(five.weekPace, 0, 5))}
+          ${five.has ? li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5)) + li("tri", CLAY_INK, t("compact.legend.limit5"), pctH(five.weekPace, 0, 5)) : ""}
           ${li("tri", CLAY_INK, t("compact.legend.pace7"), pctH(seven.pace, 0, 7))}
         </ul>
         <p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>
         <div class="stats">
-          <div><b>${pctH(five.paceRate, 1, 5)}</b><span>${t("stat.rate")}</span></div>
+          ${five.has ? `<div><b>${pctH(five.paceRate, 1, 5)}</b><span>${t("stat.rate")}</span></div>` : ""}
           <div><b>${pctH(seven.ratePerDay, 1, 7)}</b><span>${t("stat.day")}</span></div>
-          <div><b>≈ ${num(seven.sessionsLeft)}</b><span>${t("stat.windows")}</span></div>
+          ${five.has ? `<div><b>≈ ${num(seven.sessionsLeft)}</b><span>${t("stat.windows")}</span></div>` : ""}
         </div>
       </section>`;
   }
@@ -119,8 +121,8 @@ window.CU = window.CU || {};
           ${lvl >= 3 ? `<span class="sreset">${resetText(w)}</span>` : ""}
         </div>`;
     };
-    return `<section class="card strip lvl${lvl}" role="group" aria-label="${t("gauge.aria.compact")}">
-        ${row(five, t("compact.five"), BLUE, BLUE_INK, 5)}${row(seven, t("compact.seven"), CLAY, CLAY_INK, 7)}
+    return `<section class="card strip lvl${lvl}" role="group" aria-label="${t(five.has ? "gauge.aria.compact" : "card.seven")}">
+        ${five.has ? row(five, t("compact.five"), BLUE, BLUE_INK, 5) : ""}${row(seven, t("compact.seven"), CLAY, CLAY_INK, 7)}
       </section>`;
   };
 
@@ -183,7 +185,7 @@ window.CU = window.CU || {};
     const p1 = (v, w) => v == null ? dash : pctH(v, 1, w), n2 = v => v == null ? dash : num(v, 2);
     const w = m.workHours ? "slider" : "";             // rows that depend on the working-hours slider (only when it is on)
     const rows = [
-      ["used", "", "", `${p1(five.used, 5)} / ${p1(seven.used, 7)}`],
+      ["used", "", "", `${five.has ? p1(five.used, 5) + " / " : ""}${p1(seven.used, 7)}`],
       ["pace5", "", `(5 h − ${n2(hl5)} h) / 5 h`, p1(five.pace, 5)],
       w && ["start", "", "", seven.work && seven.work.startToday ? hhmm(seven.work.startToday.ms) + " " + (seven.work.startToday.auto ? t("f.start.auto") : t("f.start.def")) : dash],
       [w ? "pace7" : "pace7.cal", w, seven.work ? `${n2(seven.work.elapsedH)} h / ${n2(seven.work.totalH)} h` : "", p1(seven.pace, 7)],
@@ -198,7 +200,7 @@ window.CU = window.CU || {};
       ["max", "", `(100 − ${p1(five.used, 5)}) / ${n2(hl5)} h`, p1(five.maxRate, 5) + t("unit.perhour")],
       ["win", "", `(100 − ${p1(seven.used, 7)}) / ${p1(m.ratio, 7)}`, "≈ " + num(seven.sessionsLeft)],
       ["share", "", "", ""],
-    ].filter(Boolean);
+    ].filter(r => r && (five.has || !["pace5", "ratio", "l5", "rate", "max", "win"].includes(r[0])));
     return `
         <p class="lead">${t(w ? "formulas.slider" : "formulas.slider.off")}</p>
         <p class="lead">${t("formulas.win")}</p>

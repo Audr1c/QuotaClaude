@@ -222,14 +222,20 @@ def _sum(a: list, b: list) -> None:
 
 
 def summary(st: dict, now: datetime, d7_by_day: dict | None = None, code_by_day: dict | None = None,
-            days: int = 120) -> dict:
+            days: int = 120, base_by_day: dict | None = None, base_code_by_day: dict | None = None, mult_now: float = 1,
+            plan_since: str | None = None) -> dict:
     """What the widget shows. Per UTC day: totals, per model and per agent kind ("main" / "sub"), with the weekly %
     of that day (`d7`, every product) and Claude Code's part of it (`d7_code`, None when the per-product split is
     unknown that day). Tokens per % use Code's part when known: the transcripts hold no chat tokens.
     Days with a weekly rise but no Code tokens (chat only) are listed too, with zero counters.
+    `d7_base` / `d7_code_base`: the same points without the promotions (plans.py), to compare days with each other;
+    `old_plan`: a day up to the last change of plan (`plan_since`), whose points are not worth the same.
+    Week: tokens_per_pct is at today's rate (`mult_now` base points per displayed point).
     Counters are [input, output, cache_read, cache_write, messages, thinking, cache_write_1h]."""
     d7_by_day = d7_by_day or {}
     code_by_day = code_by_day or {}
+    base_by_day = base_by_day or d7_by_day
+    base_code_by_day = base_code_by_day or code_by_day
     per_day: dict = {}
     cut7 = (now - timedelta(hours=24 * 7)).strftime("%Y-%m-%dT%H:00:00Z")
     week = [0] * 7
@@ -254,17 +260,18 @@ def summary(st: dict, now: datetime, d7_by_day: dict | None = None, code_by_day:
         out_days.append({
             "day": day, "input": tot[0], "output": tot[1], "cache_read": tot[2], "cache_write": tot[3], "messages": tot[4],
             "thinking": tot[5], "cache_write_1h": tot[6], "cache_hit": cache_hit(tot[0], tot[2], tot[3]), "d7": d7,
-            "d7_code": code, "tokens_per_pct": round(fresh / own) if own and own > 0 and fresh else None,
+            "d7_code": code, "d7_base": base_by_day.get(day), "d7_code_base": base_code_by_day.get(day),
+            "old_plan": bool(plan_since and day <= plan_since[:10]), "tokens_per_pct": round(fresh / own) if own and own > 0 and fresh else None,
             "models": {m: v for m, v in pd["models"].items() if any(v)},
             "agents": {a: v for a, v in pd["agents"].items() if any(v)},
         })
-    wd7 = sum((x["d7_code"] if x["d7_code"] is not None else x["d7"]) or 0 for x in out_days if x["day"] >= cut7[:10])
+    wd7 = sum((x["d7_code_base"] if x["d7_code_base"] is not None else x["d7_base"]) or 0 for x in out_days if x["day"] >= cut7[:10])
     wfresh = week[0] + week[1] + week[3]
     sub = week_agents.get("sub", [0] * 7)
     return {
         "days": out_days,
         "week": {"input": week[0], "output": week[1], "cache_read": week[2], "cache_write": week[3], "messages": week[4],
                  "thinking": week[5], "cache_write_1h": week[6], "cache_hit": cache_hit(week[0], week[2], week[3]),
-                 "tokens_per_pct": round(wfresh / wd7) if wd7 > 0 else None,
+                 "tokens_per_pct": round(wfresh / wd7 * mult_now) if wd7 > 0 else None,
                  "sub_share": round(100.0 * (sub[0] + sub[1] + sub[3]) / wfresh, 1) if wfresh else None},
     }

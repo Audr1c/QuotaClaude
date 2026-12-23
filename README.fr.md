@@ -40,6 +40,8 @@ Au premier lancement, on choisit la langue (English / Français), puis un menu �
 - **Relevés automatiques…** – installer ou retirer le poller de fond, qui fait des relevés tout seul, plus vite quand ton quota bouge et plus lentement sinon (voir [Fonctionnement](#fonctionnement)). Pas d'intervalle à choisir. Option pour lancer aussi le serveur du widget à l'ouverture de session / au démarrage. Ou rien d'automatique : tu rafraîchis à la main (bouton du widget, ou menu).
 - **État** – dernier relevé, état du poller (avec l'heure du prochain relevé), état du serveur.
 - **Mettre à jour le tracker** – récupère la dernière version sur GitHub : `git pull` dans un clone, sinon le ZIP de la branche main par-dessus les fichiers de code. Tes relevés (`app/data/`) ne sont jamais touchés ; un serveur du widget en cours est relancé sur le nouveau code.
+
+  **Avis de nouvelle version** : quand le widget ou le menu est ouvert, le tracker lit le numéro de version (`app/VERSION`) sur GitHub, une fois par jour au plus, et affiche un bandeau avec la commande à lancer si la tienne est plus ancienne. Rien ne s'installe tout seul et aucune donnée d'usage n'est envoyée. Ça se coupe dans **Panneaux**, dans le widget.
 - **Configuration rapide**, **Lancer les tests**, **Language / Langue**, **Quitter**.
 
 Au premier lancement, une **Configuration rapide** passe avant le menu : langue, vérification que Claude Code est connecté (sinon elle dit de taper `/login` dans Claude Code), premier relevé, relevés automatiques, serveur du widget à l'ouverture de session, raccourci sur le Bureau, ouverture du widget. Chaque étape est une question oui/non avec la réponse conseillée sur **Entrée** ; rien n'est installé sans réponse, et le récapitulatif dit ce qui a été mis en place, où sont les données et comment tout enlever. Elle se relance depuis le menu ou avec `run.py --setup` (`--yes` prend toutes les réponses conseillées sans rien demander). Le menu est regroupé (Voir · Relevés · Réglages · Maintenance), avec une ligne d'état en haut (relevé auto, serveur, dernier relevé).
@@ -61,6 +63,7 @@ Trois panneaux d'historique repliés se trouvent sous la répartition :
 - **Usage par heure** : barres de la fenêtre de 5 h consommée à chaque heure (1 h, 3 h, 6 h ou 1 jour par barre selon la plage), face au rythme horaire en pointillés qui tient ton budget du jour.
 - **Ratio 5 h → semaine dans le temps** : combien de % de la semaine coûte une fenêtre de 5 h pleine, jour par jour (points) et en estimation cumulée, celle que le widget utilise (ligne).
 - **Tokens et cache** : les quatre types de tokens (entrée fraîche, écriture de cache, lecture de cache, sortie) avec leur nombre, leur part des tokens, leur prix relatif et leur part du coût, l'économie apportée par le cache et une vue par jour. Le coût est en équivalents de tokens d'entrée normaux (lecture de cache × 0,1, écriture × 1,25 ou × 2, sortie × 5), pas en dollars ; la pondération réelle du quota n'est pas publiée.
+- **Promotions et forfaits** : pendant une offre datée comme « usage ×2 » (liste dans `app/plans.py`), un point de quota paie plus de travail. Le score et les dollars par %⁷ en tiennent compte, ces jours portent une étiquette « ×2 » et les montants affichés sont au taux du moment. Si ton compte n'a pas droit à une offre, mets `"promos": false` dans `app/data/config.json`. Le forfait (Pro, Max, Ultra...) est noté quand il change, et seuls les jours du forfait actuel servent à ces estimations. Un forfait sans limite de 5 h n'affiche que la semaine.
 
 Les deux premiers ont un sélecteur de plage et une petite vue d'ensemble en dessous, comme une courbe de bourse : glisse la fenêtre pour la déplacer, tire ses bords pour zoomer, clique à côté pour y sauter. La plage est mémorisée dans le navigateur. Le panneau des tokens a ses propres boutons 7 j / 14 j / 30 j / Tout.
 
@@ -135,6 +138,8 @@ Tout reste dans le dossier `app/data/` à côté du code (ignoré par git, cré�
 | `tracker.log` | journal des relevés en arrière-plan (statut, Retry-After, échecs d'affilée) |
 | `errors.json` | les 30 derniers relevés en échec, avec tous les détails ; le bandeau rouge du widget les ouvre (**Détails**) |
 | `config.json` | langue du menu, configuration faite, réglages du widget (cran, explications, heures de travail, thème), adresse du hub |
+| `plan.json` | le nom de ton forfait à chaque changement (rien d'autre sur le compte) |
+| `update.json` | le dernier numéro de version lu sur GitHub, et quand |
 | `hub_token` / `api_token` | seulement avec un hub : le jeton d'API du tracker (droits 0600 ; ce n'est pas le jeton Claude) |
 | `server.log` | sortie du serveur du widget (Linux) |
 

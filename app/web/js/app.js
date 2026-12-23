@@ -73,6 +73,27 @@
     return `<div class="err-line">${esc(CU.t("error.prefix", { msg }))}</div><details${open}><summary>${CU.t("diag.summary")}</summary>${detail}</details>`;
   }
 
+  /* ---------- "a new version is out": the server compares version numbers (launcher/update.py), the page only says so ---------- */
+  const HIDE_KEY = "cu.updateHidden";
+  let updateInfo = null, updateCheck = true;
+  function showUpdate() {
+    const u = updateInfo, el = $("update");
+    let hidden = null;
+    try { hidden = localStorage.getItem(HIDE_KEY); } catch (e) { /* ignore */ }
+    el.hidden = !(updateCheck && u && u.available && u.latest !== hidden);
+    if (!el.hidden) el.innerHTML = `<span>${CU.t("update.available", { latest: esc(u.latest), current: esc(u.current) })}</span><code>python app/run.py update</code>`
+      + `<button type="button" class="btn" title="${CU.t("update.hide")}" aria-label="${CU.t("update.hide")}">✕</button>`;
+  }
+  $("update").addEventListener("click", e => {
+    if (!e.target.closest("button")) return;
+    try { localStorage.setItem(HIDE_KEY, updateInfo.latest); } catch (err) { /* ignore */ }
+    $("update").hidden = true;
+  });
+  function loadUpdate() {
+    if (!SERVED || !updateCheck) return showUpdate();
+    fetch("/api/v1/update", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(u => { updateInfo = u; showUpdate(); }).catch(() => { /* not essential */ });
+  }
+
   /* ---------- rendering ---------- */
   const computeNow = () => CU.compute(window.CLAUDE_USAGE, Date.now(), { hoursPerDay: workOn ? hours : 24, workHours: workOn });
   // The "Updated at 14:32:07 · 12 s ago · N readings · next in 18 s" line. setMeta() remembers the reading; drawMeta()
@@ -261,6 +282,7 @@
     showLevel();
     document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === CU.lang)));
     if (!SERVED) refreshBtn.title = CU.t("refresh.disabled");
+    showUpdate();
     render();
   }
   document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { CU.setLang(b.dataset.lang); share({ lang: CU.lang }); applyLanguage(); }));
@@ -309,6 +331,7 @@
       const w = c && c.widget;
       if (!w) return;
       levelPref = w.level === "auto" || (w.level >= 1 && w.level <= 7) ? w.level : levelPref;
+      updateCheck = w.update_check !== false;
       if (w.panels && typeof w.panels === "object") panels = w.panels;
       workOn = !!w.work_hours;
       if (w.hours >= 1 && w.hours <= 24) hours = w.hours;
@@ -324,12 +347,20 @@
   function panelsBody() {
     $("panels-body").innerHTML = PANEL_KEYS.map(k => `<label class="switch row"><input type="checkbox" data-panel="${k}"${panels[k] === false ? "" : " checked"}>`
       + `<span class="knob" aria-hidden="true"></span><span class="switch-label">${CU.t("panels.k." + k)}<small>${CU.t("panels.d." + k)}</small></span></label>`).join("")
-      + `<p class="note">${CU.t("panels.note")}</p>`;
+      + `<p class="note">${CU.t("panels.note")}</p>`
+      + (SERVED ? `<label class="switch row"><input type="checkbox" id="update-check"${updateCheck ? " checked" : ""}><span class="knob" aria-hidden="true"></span>`
+        + `<span class="switch-label">${CU.t("update.check")}<small>${CU.t("update.check.d")}</small></span></label>` : "");
   }
   $("panels-open").addEventListener("click", () => { panelsBody(); if (pdlg.showModal) pdlg.showModal(); else pdlg.setAttribute("open", ""); });
   $("panels-close").addEventListener("click", () => pdlg.close ? pdlg.close() : pdlg.removeAttribute("open"));
   pdlg.addEventListener("click", e => { if (e.target === pdlg && pdlg.close) pdlg.close(); });
   pdlg.addEventListener("change", e => {
+    if (e.target.id === "update-check") {
+      updateCheck = e.target.checked;
+      share({ update_check: updateCheck });
+      if (updateCheck) setTimeout(loadUpdate, 1500); else showUpdate();     // once the server has the new setting
+      return;
+    }
     const k = e.target.dataset && e.target.dataset.panel;
     if (!k) return;
     panels = Object.assign({}, panels, { [k]: e.target.checked });
@@ -344,7 +375,8 @@
 
   /* ---------- start ---------- */
   applyLanguage();
-  loadShared().then(() => { applyLanguage(); return loadData(); }).then(render);
+  loadShared().then(() => { applyLanguage(); loadUpdate(); return loadData(); }).then(render);
+  setInterval(() => { if (document.visibilityState !== "hidden") loadUpdate(); }, 3600e3);
   // Periodic tick: new data (the poller can read every 30 s) and countdowns. Countdowns and pace markers depend on
   // the clock, so a full rebuild still happens every 60 s; in between, an unchanged page only gets its meta line refreshed.
   function tick() {

@@ -21,6 +21,7 @@ Routes:
     GET  /api/v1/tokens?since=DAY    -> token counters per day since YYYY-MM-DD
     GET  /api/v1/model[?hours=N]     -> the gauge values, limits and paces computed here (model.py), ready to draw
     GET  /api/v1/config              -> shared widget settings (settings.py)
+    GET  /api/v1/update              -> is a newer version out? (GitHub asked at most once a day, launcher/update.py)
     POST /api/v1/config              -> change some of them: JSON object, validated; same Origin rule as /api/refresh
   Hub (HUB-1), only with --token-file:
     POST /api/readings               -> a reading pushed by a PC (Authorization: Bearer <API token>), see hub.py
@@ -50,6 +51,7 @@ import claude_usage as cu
 import hub
 import model
 import settings
+from launcher import update as upd
 
 ROOT = Path(__file__).resolve().parent
 WEB = (ROOT / "web").resolve()
@@ -99,7 +101,7 @@ TYPES = {
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ClaudeUsage/1.1.1"
+    server_version = "ClaudeUsage/" + upd.current_version()
     sys_version = ""                        # do not announce the Python version
     timeout = 15                            # a client that opens a connection and says nothing does not keep a thread forever
 
@@ -251,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                 hours = int(q["hours"])
             m = model.compute(state, time.time() * 1000, hours) if state else None
             return self._json(200, m) if m else self._json(404, {"error": "no reading yet"})
+        if name == "update":
+            return self._json(200, dict(upd.check(cu.DATA_DIR, settings.load()["update_check"]), schema=1))
         if name == "config":
             return self._json(200, {"schema": 1, "widget": settings.load()})
         return self._not_found()

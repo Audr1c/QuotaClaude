@@ -13,7 +13,7 @@ function bars(pct, cells = 3) {
 function windowOf(w, length, now) {
   const reset = w && w.resets_at ? Date.parse(w.resets_at) : null;
   const active = reset != null && reset > now;
-  return { active, used: active ? (w.pct || 0) : 0, reset: active ? reset : null,
+  return { active, has: !!w && w.pct != null, used: active ? (w.pct || 0) : 0, reset: active ? reset : null,
            pace: active ? Math.min(100, Math.max(0, (now - (reset - length)) / length * 100)) : null };
 }
 
@@ -30,6 +30,7 @@ function summary(state, now, opts = {}) {
 function text(s, cu, template = "{b5} {p5} · {b7} {p7}") {
   if (!s) return "Claude —";
   const p = v => cu.fmt.pct(v);
+  if (!s.five.has) template = template.replace(/\{b5\}\s*\{p5\}\s*·?\s*/, "").replace(/\{[bp]5\}/g, "").trim();    // a plan without a 5-hour limit
   return template.replace("{b5}", bars(s.five.used)).replace("{p5}", p(s.five.used))
     .replace("{b7}", bars(s.seven.used)).replace("{p7}", p(s.seven.used));
 }
@@ -39,7 +40,7 @@ function tooltip(s, cu, now = Date.now()) {
   if (!s) return cu.t("empty").replace(/<[^>]+>/g, " ");
   const line = (label, w) => `**${label}** ${cu.fmt.pct(w.used)}` + (w.pace != null ? ` · ${cu.t("strip.pace", { n: cu.fmt.pct(w.pace) })}` : "")
     + `  \n${w.active ? cu.t("reset.in", { left: cu.fmt.left(w.reset - now), when: cu.fmt.when(new Date(w.reset)) }) : cu.t("reset.none")}`;
-  const out = [line(cu.t("card.five"), s.five), line(cu.t("card.seven"), s.seven),
+  const out = [s.five.has ? line(cu.t("card.five"), s.five) : "", line(cu.t("card.seven"), s.seven),
     isFinite(s.age) ? cu.t("meta.updated", { ago: cu.fmt.left(s.age), n: s.samples }) : ""];
   if (s.error) out.push("⚠ " + s.error);
   out.push(`_${cu.t("vsc.click")}_`);

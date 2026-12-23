@@ -28,6 +28,8 @@ Contraintes communes : l'endpoint `GET /api/oauth/usage` n'est pas documenté (i
 | ✅ | Audit de sécurité du serveur et étude des ressources (rapport local `AUDIT-1.1.0.md`, non versionné) | 1.1.0 |
 | ✅ | Corrections de l'audit : messages comptés une fois, noms de projets hachés, chemins UNC refusés, lecture inter-sites de `/data/` refusée (`Sec-Fetch-Site`), Origin obligatoire sur `POST /api/refresh` et un seul vrai relevé toutes les 20 s, en-têtes CSP / nosniff / frame, plus de nom de compte dans les diagnostics, noms de produits échappés, plage « Tout » non tronquée, mini-vue utilisable au clavier | 1.1.1 |
 | ✅ | « Tokens et cache » par jour : part Code et part chat du %⁷ (`d7_code`, tirée de la répartition par produit), tokens / %⁷ et score calculés sur la seule part Code, jours de chat seul affichés ; la valeur d'un %⁷ en dollars utilise aussi la part Code | à venir |
+| ✅ | Promotions datées (« usage ×2 ») et changements de forfait pris en compte dans le score et les dollars par %⁷ ; forfait sans limite de 5 h | 1.2.0 |
+| ✅ | Avis de nouvelle version (widget et menu), à partir de `app/VERSION` sur GitHub | 1.2.0 |
 
 Ce qui était vérifié et correct dès la 1.1.0 : écoute sur `127.0.0.1` seulement, contrôle `Host` (DNS rebinding), liste blanche de trois fichiers servis dans `data/`, aucun jeton dans les réponses, les logs, `errors.json` ou `last_response.json`.
 

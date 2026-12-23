@@ -11,6 +11,7 @@ Each reading writes, inside data/:
   - latest.json         latest state + recent history + estimated 5h->week ratio
   - latest.js           same content, loadable by web/index.html even when opened as a file
   - last_response.json  raw API response (for debugging)
+  - plan.json           the subscription plan at each change (its name only, see plans.py)
   - tracker.log         log (useful because the scheduled task has no console)
 
 Source: the endpoint Claude Code itself uses for /status (not officially documented,
@@ -31,6 +32,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import importlib
+
+import plans
+
+plans = importlib.reload(plans)         # the poller reloads this file at every reading: same for the list of promotions
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
@@ -134,6 +140,17 @@ def token_expiry() -> datetime | None:
         ms = (json.loads(credentials_path().read_text(encoding="utf-8")).get("claudeAiOauth") or {}).get("expiresAt")
         return datetime.fromtimestamp(float(ms) / 1000, tz=timezone.utc) if ms else None
     except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def read_plan() -> str | None:
+    """The subscription plan Claude Code is signed in with (see plans.plan_name), or None when unknown."""
+    if os.environ.get("CLAUDE_USAGE_TOKEN"):
+        return None
+    try:
+        oauth = json.loads(credentials_path().read_text(encoding="utf-8")).get("claudeAiOauth") or {}
+        return plans.plan_name(oauth.get("subscriptionType"), oauth.get("rateLimitTier"))
+    except (OSError, ValueError, AttributeError):
         return None
 
 
@@ -292,19 +309,21 @@ def _same_window_deltas(rows: list[dict]):
             yield b["timestamp"], d5, d7
 
 
-def weekly_by_day(rows: list[dict]) -> dict:
-    """Weekly % consumed per UTC day: increases between consecutive readings of the same 7-day window."""
+def weekly_by_day(rows: list[dict], weight=None) -> dict:
+    """Weekly % consumed per UTC day: increases between consecutive readings of the same 7-day window.
+    `weight(timestamp)` multiplies each increase (promotions: see plans.py)."""
     out: dict = {}
     for a, b in zip(rows, rows[1:]):
         a7, b7 = num(a.get("seven_day_pct")), num(b.get("seven_day_pct"))
         if None in (a7, b7) or not _same(parse_dt(a.get("seven_day_resets_at")), parse_dt(b.get("seven_day_resets_at"))):
             continue
         if b7 > a7:
-            out[b["timestamp"][:10]] = out.get(b["timestamp"][:10], 0.0) + (b7 - a7)
+            w = weight(b["timestamp"]) if weight else 1
+            out[b["timestamp"][:10]] = out.get(b["timestamp"][:10], 0.0) + (b7 - a7) * w
     return out
 
 
-def product_by_day(rows: list[dict], snaps: list[dict], key: str = "claude_code") -> dict:
+def product_by_day(rows: list[dict], snaps: list[dict], key: str = "claude_code", weight=None) -> dict:
     """
     Weekly % consumed by ONE product (Claude Code by default) per UTC day, from the per-product shares (breakdown.csv).
 
@@ -313,7 +332,7 @@ def product_by_day(rows: list[dict], snaps: list[dict], key: str = "claude_code"
     How: in each weekly window the product's cumulative quota (share x week used / 100 at each record) is a curve
     over the week's %; every rise between two readings (usage.csv) gets the rise of that curve over the same span,
     kept between 0 and the rise itself (the shares are rounded to 1 %). After the window's last record the last share
-    is carried on. A day with a rise in a window without any record is left out: nothing tells its products apart.
+    is carried on. `weight`: as in weekly_by_day. A day with a rise in a window without any record is left out: nothing tells its products apart.
     """
     windows: list[tuple[datetime, list]] = []               # [(reset, [(d7, product quota, share)])], records in time order
     for s in snaps:
@@ -349,11 +368,12 @@ def product_by_day(rows: list[dict], snaps: list[dict], key: str = "claude_code"
             missing.add(day)
             continue
         part = curve(last[1], b7) - curve(last[1], a7)
-        out[day] = out.get(day, 0.0) + min(max(part, 0.0), b7 - a7)
+        w = weight(b["timestamp"]) if weight else 1
+        out[day] = out.get(day, 0.0) + min(max(part, 0.0), b7 - a7) * w
     return {d: round(v, 2) for d, v in out.items() if d not in missing}
 
 
-def tokens_state(data_dir: Path, rows: list[dict], now: datetime):
+def tokens_state(data_dir: Path, rows: list[dict], now: datetime, plan: str | None = None, since: str | None = None):
     """Token counters from the local transcripts (see transcripts.py), only for the real data folder.
     Never lets a problem there break a quota reading."""
     if data_dir.resolve() != DATA_DIR.resolve():
@@ -362,8 +382,14 @@ def tokens_state(data_dir: Path, rows: list[dict], now: datetime):
         import importlib
         import transcripts
         transcripts = importlib.reload(transcripts)      # the poller is long-lived: pick up script updates like it does for this file
-        code = product_by_day(rows, load_breakdown_history(data_dir / "breakdown.csv"))
-        return transcripts.summary(transcripts.scan(data_dir), now, weekly_by_day(rows), code)
+        snaps, on = load_breakdown_history(data_dir / "breakdown.csv"), plans.enabled(data_dir)
+
+        def mult(ts: str) -> float:                  # base points per displayed point at that moment
+            p = plans.promo_at(parse_dt(ts), plan) if on else None
+            return p["mult"] if p else 1
+        return transcripts.summary(transcripts.scan(data_dir), now, weekly_by_day(rows), product_by_day(rows, snaps),
+                                   base_by_day=weekly_by_day(rows, mult), base_code_by_day=product_by_day(rows, snaps, weight=mult),
+                                   mult_now=mult(iso(now)), plan_since=since)
     except Exception as e:                      # unreadable folder, odd file: log the type only, never a line of a transcript
         log(data_dir, f"transcripts: {type(e).__name__}")
         return None
@@ -389,20 +415,24 @@ def hourly_5h(rows: list[dict]) -> list:
 MIN_5H_POINTS_PER_DAY = 5.0      # a day with less 5h usage is too noisy to give its own ratio (weekly % are integers)
 
 
-def ratio_daily(rows: list[dict]) -> list[dict]:
+def ratio_daily(rows: list[dict], since: str | None = None) -> list[dict]:
     """
     Evolution of the 5h -> week ratio, one entry per UTC day with usage: {day, d5, d7, ratio, cum}.
     `ratio` = that day alone (None when under MIN_5H_POINTS_PER_DAY), `cum` = the all-time estimate up to the end of that
     day (None until MIN_5H_POINTS_FOR_RATIO), i.e. what the widget would have shown that evening.
+    It starts again on the day after `since` (change of plan: the limits, and maybe the ratio, are not the same).
     """
     days: dict[str, list[float]] = {}
     for ts, d5, d7 in _same_window_deltas(rows):
         acc = days.setdefault(ts[:10], [0.0, 0.0])
         acc[0] += d5
         acc[1] += d7
-    out, c5, c7 = [], 0.0, 0.0
+    out, c5, c7, before = [], 0.0, 0.0, ""
     for day in sorted(days):
         d5, d7 = days[day]
+        if since and before <= since[:10] < day:
+            c5 = c7 = 0.0
+        before = day
         c5 += d5
         c7 += d7
         out.append({
@@ -622,7 +652,11 @@ def write_outputs(data_dir: Path, rows: list[dict], now: datetime, error: str | 
                   breakdown: dict | None = None, error_code: str | None = None,
                   diagnostics: dict | None = None) -> dict:
     last = rows[-1] if rows else None
-    ratio, ratio_points = estimate_ratio(rows)
+    plan, since = plans.current(data_dir)
+    ratio, ratio_points = estimate_ratio([r for r in rows if r["timestamp"][:10] > since[:10]] if since else rows)
+    if ratio is None and since:                                      # just changed: the old plan's ratio is the best guess
+        ratio, ratio_points = estimate_ratio(rows)
+    promo = plans.promo_at(now, plan) if plans.enabled(data_dir) else None
     cutoff = now - timedelta(days=HISTORY_DAYS)
     history = []
     recent = [r for r in rows if parse_dt(r["timestamp"]) >= cutoff]
@@ -642,10 +676,12 @@ def write_outputs(data_dir: Path, rows: list[dict], now: datetime, error: str | 
         "ratio_estimate": round(ratio, 2) if ratio else None,
         "ratio_points": round(ratio_points, 1),
         "ratio_default": DEFAULT_RATIO,
-        "ratio_daily": ratio_daily(rows),
+        "ratio_daily": ratio_daily(rows, since),
         "hourly_5h": hourly_5h(rows),
         "first_at": rows[0]["timestamp"] if rows else None,
-        "tokens": tokens_state(data_dir, rows, now),
+        "tokens": tokens_state(data_dir, rows, now, plan, since),
+        "plan": plan,
+        "promo": {k: promo[k] for k in ("id", "mult", "start", "end")} if promo else None,
         "samples": len(rows),
         "history": history,
         "breakdown": breakdown,
@@ -761,6 +797,10 @@ def _run_locked(data_dir: Path, payload: dict | None, now: datetime | None):
     try:
         if payload is None:
             payload = fetch_usage(read_token(now))
+            try:
+                plans.record(data_dir, read_plan(), now)
+            except OSError:                                   # not worth losing the reading
+                pass
         _atomic_write(data_dir / "last_response.json", json.dumps(payload, ensure_ascii=False, indent=2))
         row = build_row(payload, now)
         try:

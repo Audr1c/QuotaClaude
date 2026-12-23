@@ -70,7 +70,11 @@
     "d7": 7,
     "tokens_per_pct": 2000,
     "models": {},
-    "agents": {}
+    "agents": {},
+    "d7_code": 6.5,
+    "d7_base": 7,
+    "d7_code_base": 6.5,
+    "old_plan": false
    }
   ],
   "week": {
@@ -86,6 +90,8 @@
    "sub_share": 0
   }
  },
+ "plan": "pro",
+ "promo": null,
  "samples": 8,
  "history": [
   {

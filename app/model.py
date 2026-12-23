@@ -140,13 +140,21 @@ def compute(D: dict, now: float, hours_per_day: float = 24) -> dict | None:
                         if five["active"] and seven["pace"] is not None else None)
     five["maxRate"] = (100 - five["used"]) / (five["left"] / H)
     five["paceRate"] = seven["ratePerHour"] * 100 / ratio
+    five["has"] = (D.get("five_hour") or {}).get("pct") is not None        # some plans have no 5-hour limit
 
     fetched = ms(D.get("fetched_at"))
     return {"schema": 1, "five": five, "seven": seven, "ratio": ratio, "hours": hours,
             "ratioEstimated": bool(D.get("ratio_estimate")), "samples": D.get("samples"),
             "fetched": fetched, "age": now - fetched if fetched else None, "error": D.get("error"),
+            "plan": D.get("plan"), "promo": promo_now(D, now),
             "errorCode": D.get("error_code"), "status5": status(five["used"], five["pace"]),
             "status7": status(seven["used"], seven["pace"])}
+
+
+def promo_now(D: dict, now: float) -> dict | None:
+    """The offer of the last reading, if it still runs."""
+    p = D.get("promo")
+    return p if p and ms(p["start"]) <= now < ms(p["end"]) else None
 
 
 def status(used, pace):

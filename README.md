@@ -42,6 +42,8 @@ Then comes an arrow-key menu, grouped (See · Readings · Settings · Maintenanc
 - **Automatic readings** – install or remove the background poller, which takes readings by itself, faster while your quota is moving and slower when it is not (see [How it works](#how-it-works)). No interval to choose. Optionally also start the widget server at login/boot. Or skip it entirely and refresh by hand (button in the widget, or the menu).
 - **Status** – last reading, poller state (with the time of the next reading), server state.
 - **Update the tracker** – gets the latest version from GitHub: `git pull` in a clone, otherwise the ZIP of the main branch over the code files. Your readings (`app/data/`) are never touched; a running widget server is restarted on the new code.
+
+  **New version notice**: when the widget or the menu is open, the tracker reads the version number (`app/VERSION`) on GitHub, at most once a day, and shows a banner with the command to run when yours is older. Nothing is installed by itself and no usage data is sent. Turn it off under **Panels** in the widget.
 - **Quick setup**, **Run tests**, **Language**, **Quit**.
 
 ### The widget
@@ -61,6 +63,7 @@ Three collapsed history panels sit below the breakdown:
 - **Usage per hour**: bars of the 5-hour window you consumed each hour (1 h, 3 h, 6 h or 1 day per bar depending on the range), against the dashed hourly pace that keeps you on your daily budget.
 - **5 h → week ratio over time**: how many % of the week one full 5-hour window costs, day by day (dots) and as the all-time estimate the widget uses (line).
 - **Tokens and cache**: the four token types (fresh input, cache write, cache read, output) with their number, their share of the tokens, their relative price and their share of the cost, plus the saving brought by the cache and a per-day view. Cost is in plain-input-token equivalents (cache read × 0.1, cache write × 1.25 or × 2, output × 5), not dollars; how the quota weights each type is not published.
+- **Promotions and plans**: during a dated offer such as "2x usage" (listed in `app/plans.py`), a point of quota pays for more work. The score and the dollars per %⁷ correct for it, those days carry a "×2" tag, and the amounts shown are worth the current rate. If your account is not covered by an offer, put `"promos": false` in `app/data/config.json`. The plan (Pro, Max, Ultra...) is noted when it changes and only the days on the current one are used for these estimates. A plan without a 5-hour limit shows the week only.
 
 The first two have a range selector and a small overview below, like a market chart: drag the window to move it, drag its edges to zoom, click outside to jump. The range is remembered in the browser. The tokens panel has its own 7 d / 14 d / 30 d / All buttons.
 
@@ -135,6 +138,8 @@ Everything stays in the `app/data/` folder next to the code (git-ignored, create
 | `tracker.log` | log of the background readings (status, Retry-After, failures in a row) |
 | `errors.json` | the last 30 failed readings with full detail; the widget's red banner opens it (**Details**) |
 | `config.json` | menu language, setup done, widget settings (level, explanations, working hours, theme), hub address |
+| `plan.json` | the name of your plan at each change (nothing else about the account) |
+| `update.json` | the last version number read on GitHub, and when |
 | `hub_token` / `api_token` | only with a hub: the API token of the tracker (rights 0600; not the Claude token) |
 | `server.log` | widget server output (Linux) |
 
