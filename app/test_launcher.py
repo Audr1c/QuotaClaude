@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -188,6 +189,8 @@ class MenuSmokeTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name) / "tracker"
         shutil.copytree(ROOT, self.dir, ignore=shutil.ignore_patterns("data", ".git", "__pycache__", "docs"))
+        (self.dir / "data").mkdir()                    # "checked just now": the menu does not call GitHub from a test
+        (self.dir / "data" / "update.json").write_text(json.dumps({"checked_at": time.time(), "latest": "99.0.0"}), encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -241,7 +244,7 @@ class MenuSmokeTest(unittest.TestCase):
             ("Appuie sur Entrée pour aller au menu", "\r"),
             ("Que veux-tu faire", "3"),                    # direct jump to "État" (group "Voir")
             ("Dernier relevé", "\r"),                      # status shown, Enter to go back
-            ("relevé auto", "q"),                          # the state line is on top of the menu; quit
+            ("99.0.0", "q"),                               # the state line is on top of the menu; quit
             ("À bientôt", ""),
         ])
         self.assertEqual(code, 0)

@@ -5,21 +5,31 @@ Two cases:
 - a git clone: `git pull --ff-only` (refused when tracked files have local changes, so nothing is lost);
 - a ZIP download (no .git): download the main branch as a ZIP and write over the code files that changed.
   Nothing is deleted, and app/data/ is never written.
+Also tells whether a newer version exists (`check`): app/VERSION here against the one on the main branch, at most once a
+day, only when the widget or the menu is open, and never with "update_check": false in the widget settings.
 Standard library only.
 """
 from __future__ import annotations
 
 import io
+import json
 import os
+import re
 import shutil
 import stat
 import subprocess
+import threading
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
 
 REPO = "Audr1c/QuotaClaude"
 ZIP_URL = f"https://codeload.github.com/{REPO}/zip/refs/heads/main"
+VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/app/VERSION"
+VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
+CHECK_EVERY_S = 24 * 3600
+CHECK_NAME = "update.json"                               # in app/data/: {checked_at, latest}
 KEEP = ("app/data/",)                                   # the user's data: never written by an update
 EXECUTABLE = ("claude-usage-tracker", "app/run.sh", "app/linux/install_task.sh", "app/linux/uninstall_task.sh")
 
@@ -32,6 +42,61 @@ class UpdateError(Exception):
         self.code = code
         self.detail = detail
 
+
+# --------------------------------------------------------------------------- is there a newer version?
+
+_check_lock = threading.Lock()
+
+
+def _parse(text) -> tuple | None:
+    """"1.2.0" -> (1, 2, 0); None for anything else (an error page, for example)."""
+    m = re.fullmatch(r"\s*(\d{1,4})\.(\d{1,4})\.(\d{1,4})\s*", str(text or ""))
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def current_version() -> str:
+    try:
+        return VERSION_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return "0.0.0"
+
+
+def fetch_version(timeout: float = 4) -> str:
+    req = urllib.request.Request(VERSION_URL, headers={"User-Agent": "claude-usage-tracker-updater"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(64).decode("ascii", "replace").strip()
+
+
+def check(data_dir: Path, enabled: bool = True, fetch=fetch_version, now: float | None = None) -> dict:
+    """{"current", "latest", "available"}. Asks GitHub when the last try is over a day old; offline = the last known answer."""
+    now = time.time() if now is None else now
+    path, current = data_dir / CHECK_NAME, current_version()
+    if not enabled:
+        return {"current": current, "latest": None, "available": False}
+    with _check_lock:
+        try:
+            seen = json.loads(path.read_text(encoding="utf-8"))
+            last, latest = float(seen["checked_at"]), seen.get("latest")
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            last, latest = 0.0, None
+        if not 0 <= now - last < CHECK_EVERY_S:
+            try:
+                got = fetch()
+                latest = got if _parse(got) else latest
+            except Exception:                              # offline, proxy, GitHub down: never the user's problem
+                pass
+            try:                                           # a failed try counts too: no retry at every page load
+                data_dir.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(f"{CHECK_NAME}.{os.getpid()}.tmp")
+                tmp.write_text(json.dumps({"checked_at": now, "latest": latest}), encoding="utf-8")
+                os.replace(tmp, path)
+            except OSError:
+                pass
+    new, mine = _parse(latest), _parse(current)
+    return {"current": current, "latest": latest if new else None, "available": bool(new and mine and new > mine)}
+
+
+# --------------------------------------------------------------------------- update
 
 def is_git_clone(root: Path) -> bool:
     return (root / ".git").exists() and shutil.which("git") is not None

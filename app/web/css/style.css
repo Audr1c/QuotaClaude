@@ -153,6 +153,9 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 19px; margin: 0; }
 .pill.ahead { color: var(--clay-ink); }
 .pill.margin { color: var(--sage); }
 .pill.even { color: var(--muted); }
+.pill.promo { color: var(--violet); }
+.x2 { font-size: 11px; font-weight: 600; color: var(--violet); }
+.promo-line { margin: 6px 0 0; font-size: 13px; color: var(--violet); }
 
 svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 
@@ -261,6 +264,10 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 .how .lead { color: var(--muted); font-size: 13px; margin: 12px 0 4px; }
 
 /* ---------- misc ---------- */
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 13px; }
+.update[hidden] { display: none; }
+.update code { padding: 2px 8px; border-radius: 6px; background: var(--track); user-select: all; }
+.update .btn { margin-left: auto; }
 .err { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--clay); color: var(--clay-ink); font-size: 13px; }
 .err details { margin-top: 6px; }
 .err summary { cursor: pointer; font-weight: 600; }

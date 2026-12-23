@@ -1,13 +1,15 @@
 /* apicost.js: what the Claude Code tokens would cost at API prices, and how many dollars one point of the weekly quota
    is worth, per model (no dependency; also loaded by the VS Code view and the tests).
 
-   1. Price of each token type, per model, in $ per million tokens: the public API list prices (November 2026).
+   1. Price of each token type, per model, in $ per million tokens: the public API list prices (December 2026).
       Cache writes cost 1.25x the input price (5-minute cache) or 2x (1-hour cache), as for every model.
    2. The rate: each active day gives one equation, points = sum over Opus, Sonnet, Fable and Haiku of $ / ($ per point).
       The points are Claude Code's own (product breakdown) when the tracker has them, otherwise the whole week's, which
       also count Cowork and the chats: those can only add points, so the days with clearly more points than the fit
       predicts are left out and the fit is made again. Days under 3 points (integer rounding) are left out too, and a
       model is measured only if it made at least a quarter of one day's cost (otherwise it has no rate, why = "usage"). Weighted least squares (weight 1 / points: the error of a day grows with its size).
+      Points are BASE points: during a promotion (plans.py) a displayed point pays for more work, so it is counted
+      `mult` times; the rates are therefore those without an offer. Days on a former plan are left out.
    3. The interval is the 95 % confidence interval of the fit (Student t on the days kept), turned into $ per point;
       it does not include the error of the 5h -> week ratio, which rests on far more readings. */
 window.CU = window.CU || {};
@@ -17,13 +19,13 @@ window.CU = window.CU || {};
   const P = (input, output, read) => ({ input, output, read, write5: input * 1.25, write1: input * 2 });
   const PRICES = {
     "claude-fable-5-2": P(8, 40, 0.2), "claude-fable-5-1": P(10, 50, 0.25), "claude-fable-5": P(10, 50, 1),
-    "claude-opus-5-5": P(4, 20, 0.2), "claude-opus-5": P(5, 25, 0.5), "claude-opus-4-8": P(5, 25, 0.5),
+    "claude-opus-5-6": P(4, 20, 0.2), "claude-opus-5-5": P(4, 20, 0.2), "claude-opus-5": P(5, 25, 0.5), "claude-opus-4-8": P(5, 25, 0.5),
     "claude-opus-4-7": P(5, 25, 0.5), "claude-opus-4-6": P(5, 25, 0.5),
-    "claude-sonnet-5-5": P(2, 10, 0.1), "claude-sonnet-5": P(2, 10, 0.2), "claude-sonnet-4-6": P(3, 15, 0.3),
-    "claude-haiku-5-5": P(0.1, 0.5, 0.01), "claude-haiku-4-5": P(1, 5, 0.1),   // Haiku 5.5 cache read: 0.1x assumed (not published)
+    "claude-sonnet-5-6": P(2, 10, 0.1), "claude-sonnet-5-5": P(2, 10, 0.1), "claude-sonnet-5": P(2, 10, 0.2), "claude-sonnet-4-6": P(3, 15, 0.3),
+    "claude-haiku-5-5": P(0.1, 0.5, 0.01), "claude-haiku-4-5": P(1, 5, 0.1),   // Haiku 5.5: prompts up to 100k tokens
   };
   /* an unknown version: the current price of its family */
-  const FAMILY_PRICE = { fable: "claude-fable-5-2", opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
+  const FAMILY_PRICE = { fable: "claude-fable-5-2", opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5" };
   const family = id => ["fable", "opus", "sonnet", "haiku"].find(f => String(id).includes(f)) || "other";
   const priceOf = id => PRICES[id] || PRICES[FAMILY_PRICE[family(id)]] || null;
 
@@ -76,8 +78,9 @@ window.CU = window.CU || {};
     for (const r of breakdown || []) if (r.key === "claude_code" || r.name === "Claude Code") for (const x of r.days || []) cc.set(x.day, +x.pts);
     const rows = [];
     for (const d of (tokens && tokens.days) || []) {
-      const pts = d.d7_code != null ? d.d7_code : cc.has(d.day) ? cc.get(d.day) : d.d7, c = cost([d]);
-      if (!(pts >= 3) || !(c.total > 0) || c.other > c.total * 0.05) continue;
+      const shown = d.d7_code != null ? d.d7_code : cc.has(d.day) ? cc.get(d.day) : d.d7, c = cost([d]);
+      const pts = d.d7_code != null && d.d7_code_base != null ? d.d7_code_base : shown * (d.d7 > 0 && d.d7_base > 0 ? d.d7_base / d.d7 : 1);
+      if (d.old_plan || !(shown >= 3) || !(c.total > 0) || c.other > c.total * 0.05) continue;
       rows.push({ day: d.day, pts, x: FAMS.map(f => c[f]), total: c.total });
     }
     const out = { days: rows.length, kept: 0, why: {} };

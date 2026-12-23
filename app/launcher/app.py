@@ -436,6 +436,14 @@ def run_tests(ui: Ui) -> bool:
     return code == 0
 
 
+def update_line(ui: Ui) -> str:
+    """One line when a newer version is out, else "" (asks GitHub at most once a day, see launcher/update.py)."""
+    from . import update as upd
+    widget = load_config().get("widget")
+    res = upd.check(DATA, not (isinstance(widget, dict) and widget.get("update_check") is False))
+    return ui.t("update.available", latest=res["latest"], current=res["current"]) if res["available"] else ""
+
+
 def update_code(ui: Ui) -> bool:
     """Update the tracker's code from GitHub (git pull, or the ZIP of the main branch); app/data/ is kept."""
     from . import update as upd
@@ -550,8 +558,9 @@ def main_menu(ui: Ui) -> Ui:
         server_key = "main.server.stop" if server_on else "main.server.start"
         options = [(ui.t(server_key if k == "server" else f"main.{k}"),
                     ui.t((server_key if k == "server" else f"main.{k}") + ".desc")) for k in keys]
+        intro = [state_line(ui, server_on), summary_line(ui), update_line(ui)]
         choice = tui.choose(ui.t("main.title"), options, hint=ui.t("menu.hint"), plain_hint=ui.t("plain.hint"),
-                            intro=state_line(ui, server_on) + "\n" + summary_line(ui),
+                            intro="\n".join(x for x in intro if x),
                             groups={i: ui.t("group." + g) for i, g in groups.items()})
         if choice is None or keys[choice] == "quit":
             ui.say("bye")
