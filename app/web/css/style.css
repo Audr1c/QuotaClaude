@@ -145,6 +145,7 @@ sup.win { font-size: 0.62em; line-height: 0; color: var(--muted); font-weight: 4
 
 /* ---------- cards ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.grid:has(> .card:only-child), .col-gauges .grid:has(> .card:only-child) { grid-template-columns: 1fr; }   /* a plan without a 5-hour limit */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px 16px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 h2 { font-family: var(--serif); font-weight: 400; font-size: 19px; margin: 0; }
