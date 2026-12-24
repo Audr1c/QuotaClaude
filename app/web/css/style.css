@@ -22,6 +22,11 @@
   --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --bad-ink: var(--bad); --violet: #B49AD6; --sl: 62%;
 }
 
+/* a ring or bar from 85 %: its own red, because the dark --bad is too close to the clay of the week */
+:root { --full: #C2453B; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --full: #D23F45; } }
+:root[data-theme="dark"] { --full: #D23F45; }
+
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);

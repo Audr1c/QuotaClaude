@@ -12,7 +12,7 @@ window.CU = window.CU || {};
   const pill = (st, prefix = "") => st ? `<span class="pill ${st.kind}">${prefix}${t("status." + st.kind, { n: st.n })}</span>` : "";
   const FULL = 85;                                       // % from which a ring turns red: same threshold as the tracker-bars mod.
                                                          // Not in the compact view: two red rings could not be told apart
-  const ringColor = (used, color) => used >= FULL ? "var(--bad)" : color;
+  const ringColor = (used, color) => used >= FULL ? "var(--full)" : color;
   /* the 5-hour usage at which the week would be on its pace: only a number when one window can reach it */
   const limit5 = v => v == null ? "—" : v < 0 ? t("limit5.over") : v > 100 ? t("limit5.free") : pctH(v, 0, 5);
   const li = (kind, color, lbl, val, ink = color) =>
