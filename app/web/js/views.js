@@ -24,13 +24,13 @@ window.CU = window.CU || {};
     ? t(w.used >= 100 ? "reset.full" : "reset.in", { left: CU.fmt.left(w.left), when: CU.fmt.when(w.reset) })
     : t("reset.none");
 
-  /* where the pace leads at the reset: a % while it fits, the time it fills up otherwise */
+  /* where the pace leads at the reset: a %, and the time it fills up when it does not fit */
   const landing = (w, win) => {
     const o = w.outlook;
     if (!o || w.used >= 100) return null;
-    if (o.eta == null) return pctH(o.end, 0, win);
     const at = new Date(Date.now() + o.eta);
-    return t("legend.end.full", { at: win === 7 ? CU.fmt.when(at) : at.toLocaleTimeString(CU.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }) });
+    const end = pctH(o.end, 0, win);
+    return o.eta == null ? end : t("legend.end.full", { end, at: win === 7 ? CU.fmt.when(at) : at.toLocaleTimeString(CU.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }) });
   };
   const endOf = w => w.outlook ? w.outlook.end : null;
   const landLi = (w, win, key) => { const v = landing(w, win); return v == null ? "" : li("ring", "var(--text)", t(key), v, w.outlook.eta == null ? "var(--text)" : "var(--bad-ink)"); };
