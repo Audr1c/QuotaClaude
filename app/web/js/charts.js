@@ -24,7 +24,7 @@ window.CU = window.CU || {};
     return y(a) !== y(b) || y(a) !== now || y(b) !== now; };
   const niceStep = max => { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
     return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
-  const k = v => v == null ? "—" : v >= 1e6 ? CU.fmt.num(v / 1e6, 1) + " M" : v >= 1e3 ? CU.fmt.num(v / 1e3, v >= 1e5 ? 0 : 1) + " k" : String(v);
+  const k = v => v == null ? "—" : v >= 1e9 ? CU.fmt.num(v / 1e9, 1) + (CU.lang === "fr" ? " Md" : " B") : v >= 1e6 ? CU.fmt.num(v / 1e6, 1) + " M" : v >= 1e3 ? CU.fmt.num(v / 1e3, v >= 1e5 ? 0 : 1) + " k" : String(v);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* ---------- range state (per chart): span in ms (0 = everything), end in ms (null = follows the present) ---------- */

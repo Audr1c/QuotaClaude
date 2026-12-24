@@ -4,6 +4,7 @@
 window.addEventListener("error", function (e) {
   var src = e.target && e.target.src, el = document.getElementById("err");
   if (!el || (src && src.indexOf("latest.js") !== -1)) return;   // no data yet: normal
+  if (!src && /^ResizeObserver loop/.test(e.message || "")) return;   // the browser postponed a resize notice: harmless
   el.hidden = false;
   el.textContent = src
     ? "Script blocked or missing / bloqu\u00e9 ou introuvable: " + src

@@ -1,10 +1,10 @@
 /* Palette inspired by the Claude app: cream / ink, orange "clay", blue as accent. */
 :root {
-  --bg: #F0EEE6; --card: #FAF9F5; --text: #141413; --muted: #6F6D66;
+  --bg: #F0EEE6; --card: #FAF9F5; --text: #141413; --muted: #62605A;
   --track: #E3E0D5; --line: #DEDACF; --tick: #B9B5A9; --hover: #ECE9DF;
-  --clay: #D97757; --clay-ink: #B5532F;
-  --blue: #5A8DC2; --blue-ink: #3F73A8;   /* blue darkened for 3:1 on the light card */ --violet: #8B6FB0;
-  --sage: #6B7F52; --ok: #6B8F4E; --bad: #C2453B;
+  --clay: #D97757; --clay-ink: #A84A28;
+  --blue: #5A8DC2; --blue-ink: #386A9C;   /* blue darkened for 3:1 on the light card */ --violet: #7A5E9F;
+  --sage: #5B6E43; --ok: #6B8F4E; --bad: #C2453B;
   --serif: "Tiempos Text", Georgia, "Times New Roman", serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --sl: 36%;   /* lightness of the red-to-green score text: dark enough on the light card */
@@ -27,6 +27,8 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.45 var(--sans);
 }
+::selection { background: var(--clay); color: #141413; }
+:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .wrap { max-width: 1680px; margin: 0 auto; padding: 12px 12px 32px; }
 
 /* ---------- adaptive layout (UI-2) ----------
@@ -142,6 +144,7 @@ sup.win { font-size: 0.62em; line-height: 0; color: var(--muted); font-weight: 4
 .btn svg { width: 15px; height: 15px; color: var(--clay); }
 .btn.busy svg { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.busy svg { animation: none; opacity: .5; } .knob, .knob::after, summary::before { transition: none !important; } }
 
 /* ---------- cards ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
@@ -170,7 +173,7 @@ svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 
 /* ---------- compactness level (UI-5) ---------- */
 .density { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.density input[type="range"] { width: 96px; accent-color: var(--clay); }
+.density input[type="range"] { width: 96px; height: 24px; accent-color: var(--clay); }
 .density label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .density output { min-width: 30px; font-variant-numeric: tabular-nums; color: var(--text); }
 .density .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
@@ -226,11 +229,12 @@ body[data-level="1"] .tools, body[data-level="2"] .tools, body[data-level="3"] .
 .breakdown .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
 .bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; }
 .bars li { display: grid; grid-template-columns: 90px 1fr 44px; align-items: center; gap: 4px 10px; font-size: 13px; }
-.bars .bar { height: 18px; border-radius: 5px; background: var(--track); overflow: hidden; }
+/* bars are relative to the biggest product: no track behind, it would read as "100 %" */
+.bars .bar { height: 18px; border-radius: 5px; overflow: hidden; }
 .bars .fill { display: flex; height: 100%; border-radius: 5px; overflow: hidden; }
 .bars .day {
   flex: 1 1 0; min-width: 0; height: 100%; background: var(--clay); overflow: hidden; white-space: nowrap; text-align: center;
-  font: 400 10.5px/18px ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; letter-spacing: .02em; color: rgba(255, 255, 255, .78);
+  font: 400 10.5px/18px ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; letter-spacing: .02em; color: #141413;
 }
 .bars .day + .day { box-shadow: inset 2px 0 0 var(--card); padding-left: 2px; }
 .bars b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

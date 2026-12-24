@@ -113,6 +113,7 @@ window.CU = window.CU || {};
       "notes.label": "Explanations",
       "meta.updated": "Updated at {at} · {ago} ago",
       "meta.n": " · {n} readings",
+      "meta.n.one": " · 1 reading",
       "meta.next": "next in {left}",
       "empty": "No data yet.<br>Click <b>Refresh</b>, or start <code>run.py</code> and choose “Take a reading now”.",
       "error.prefix": "Last reading failed: {msg}",
@@ -154,6 +155,10 @@ window.CU = window.CU || {};
       "gauge.aria.compact": "Week (outer ring) and 5-hour window (inner ring)",
       "reset.in": "resets in {left} · {when}",
       "reset.none": "no window in progress",
+      "reset.full": "full · back in {left} · {when}",
+      "limit5.over": "already past it",
+      "limit5.free": "more than a window",
+      "empty.charts": "Not enough readings yet. The charts fill in as the tracker records your usage.",
       "compact.five": "5 h",
       "compact.seven": "7 d",
       "legend.used": "Used",
@@ -176,8 +181,8 @@ window.CU = window.CU || {};
       "stat.rate": "/h advised (5 h)",
       "stat.day": "/day possible",
       "stat.windows": "5-hour windows",
-      "status.ahead": "{n} pts ahead",
-      "status.margin": "{n} pts of margin",
+      "status.ahead": "{n} pts over pace",
+      "status.margin": "{n} pts of slack",
       "status.even": "On pace",
       "chart.hourly.title": "Usage per hour",
       "chart.hourly.total": "{n} of the 5-hour window in this range",
@@ -400,6 +405,7 @@ window.CU = window.CU || {};
       "notes.label": "Explications",
       "meta.updated": "Relevé à {at} · il y a {ago}",
       "meta.n": " · {n} relevés",
+      "meta.n.one": " · 1 relevé",
       "meta.next": "prochain dans {left}",
       "empty": "Pas encore de données.<br>Clique sur <b>Relever</b>, ou lance <code>run.py</code> et choisis « Faire un relevé maintenant ».",
       "error.prefix": "Dernier relevé en échec : {msg}",
@@ -441,6 +447,10 @@ window.CU = window.CU || {};
       "gauge.aria.compact": "Semaine (anneau extérieur) et fenêtre 5 heures (anneau intérieur)",
       "reset.in": "reset dans {left} · {when}",
       "reset.none": "pas de fenêtre en cours",
+      "reset.full": "plein · reprise dans {left} · {when}",
+      "limit5.over": "déjà dépassé",
+      "limit5.free": "plus d'une fenêtre",
+      "empty.charts": "Pas encore assez de relevés. Les graphiques se rempliront à mesure que le tracker enregistre ton usage.",
       "compact.five": "5 h",
       "compact.seven": "7 j",
       "legend.used": "Utilisé",
@@ -463,8 +473,8 @@ window.CU = window.CU || {};
       "stat.rate": "/h conseillé (5 h)",
       "stat.day": "/jour possible",
       "stat.windows": "fenêtres 5 h",
-      "status.ahead": "En avance de {n} pts",
-      "status.margin": "Marge de {n} pts",
+      "status.ahead": "{n} pts au-dessus du rythme",
+      "status.margin": "{n} pts de marge",
       "status.even": "Dans le rythme",
       "chart.hourly.title": "Usage par heure",
       "chart.hourly.total": "{n} de la fenêtre 5 h sur cette plage",
@@ -618,7 +628,9 @@ window.CU = window.CU || {};
     num(v, d = 1) {
       if (v == null || !isFinite(v)) return "—";
       const s = v.toFixed(d);
-      return CU.lang === "fr" ? s.replace(".", ",") : s;
+      const [i, dec] = s.split("."), fr = CU.lang === "fr";
+      const whole = i.replace(/\B(?=(\d{3})+$)/g, fr ? "\u202f" : ",");             // 11722 -> 11 722 / 11,722
+      return dec === undefined ? whole : whole + (fr ? "," : ".") + dec;
     },
     // pct(v, d, win): win = 5 or 7 marks a share of the 5-hour / 7-day window with a superscript character (plain text:
     // titles, tooltips). pctH is the same for HTML, with <sup class="win">.

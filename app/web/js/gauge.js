@@ -45,18 +45,18 @@ window.CU = window.CU || {};
       if (m.v < 0 || m.v > 100) continue;
       s += line(pt(m.v, edge), pt(m.v, edge + dir * (2 + 3 * m.len)), m.len === 3 ? "var(--muted)" : "var(--tick)", m.len === 3 ? 1.6 : 1);
     }
-    const lr = edge + dir * 19;
+    const lr = edge + dir * 21;
     for (const l of tm.labels || []) {
       if (l.v < 0 || l.v > 100) continue;
       const [x, y] = pt(l.v, lr);
-      s += `<text x="${f(x)}" y="${f(y + 3.5)}" text-anchor="middle" font-size="11" fill="var(--muted)" class="tlabel">${l.text}</text>`;
+      s += `<text x="${f(x)}" y="${f(y + 3.5)}" text-anchor="middle" font-size="14" fill="var(--muted)" class="tlabel">${l.text}</text>`;
     }
     return s;
   }
 
   // Marker: a tick across the ring + a triangle outside (out) or inside (in) pointing at the ring.
   function marker(m, ring) {
-    if (m.v == null || !isFinite(m.v) || m.v > 100) return "";
+    if (m.v == null || !isFinite(m.v) || m.v > 100 || m.v < 0) return "";
     const v = clamp(m.v), half = ring.width / 2;
     const ang = (START + SWEEP * v / 100) * Math.PI / 180, px = -Math.sin(ang), py = Math.cos(ang);
     const [a, b] = [pt(v, ring.r - half - 4), pt(v, ring.r + half + 4)];
@@ -112,7 +112,7 @@ window.CU = window.CU || {};
 
   CU.gauge = function ({ rings, center = [], footer = "", label = "" }) {
     const outer = rings[0];
-    let s = `<svg class="gauge" viewBox="-16 -16 352 316" role="img" aria-label="${label}">`;
+    let s = `<svg class="gauge" viewBox="-14 -16 348 322" role="img" aria-label="${label}">`;
     s += ticks(outer.r - outer.width / 2 - 3);
     for (const ring of rings) s += timeTicks(ring);
     for (const ring of rings) {
@@ -126,7 +126,7 @@ window.CU = window.CU || {};
       s += `<text x="${CX}" y="${CY + t.dy}" text-anchor="middle" font-size="${t.size}" fill="${t.fill || "var(--text)"}"`
         + `${t.serif ? ' font-family="var(--serif)"' : ""}${t.spacing ? ` letter-spacing="${t.spacing}"` : ""}>${t.text}</text>`;
     }
-    if (footer) s += `<text x="${CX}" y="${CY + 122}" text-anchor="middle" font-size="13" fill="var(--text)">${footer}</text>`;
+    if (footer) s += `<text x="${CX}" y="${CY + 140}" text-anchor="middle" font-size="16" fill="var(--text)">${footer}</text>`;
     return s + `</svg>`;
   };
 })(window.CU);

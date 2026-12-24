@@ -105,7 +105,7 @@
     const now = Date.now(), age = now - m.fetched.getTime();
     const due = pollerState && Date.parse(pollerState.next_at), wait = due - now;
     const next = wait > -60e3 ? " · " + CU.t("meta.next", { left: wait < 60e3 ? Math.max(0, Math.round(wait / 1e3)) + " s" : CU.fmt.left(wait) }) : "";
-    const n = m.samples != null ? `<span class="m-n">${CU.t("meta.n", { n: m.samples })}</span>` : "";
+    const n = m.samples != null ? `<span class="m-n">${CU.t(m.samples === 1 ? "meta.n.one" : "meta.n", { n: m.samples })}</span>` : "";
     el.innerHTML = CU.t("meta.updated", { at: CU.fmt.clock(m.fetched), ago: CU.fmt.ago(age) }) + n + `<span class="m-next">${next}</span>`;
     el.classList.toggle("stale", age > 30 * 60e3);
   }
@@ -271,7 +271,7 @@
     autoLevel = next;
     return true;
   }
-  if (window.ResizeObserver) new ResizeObserver(() => { if (measure() && levelPref === "auto") { showLevel(); render(); } }).observe(document.querySelector(".wrap"));
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(() => { if (measure() && levelPref === "auto") { showLevel(); render(); } })).observe(document.querySelector(".wrap"));
   autoLevel = levelFor(document.querySelector(".wrap").clientWidth - 32);
 
   /* ---------- language switch ---------- */
