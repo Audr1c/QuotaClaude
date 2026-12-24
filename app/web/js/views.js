@@ -24,6 +24,17 @@ window.CU = window.CU || {};
     ? t(w.used >= 100 ? "reset.full" : "reset.in", { left: CU.fmt.left(w.left), when: CU.fmt.when(w.reset) })
     : t("reset.none");
 
+  /* where the pace leads at the reset: a % while it fits, the time it fills up otherwise */
+  const landing = (w, win) => {
+    const o = w.outlook;
+    if (!o || w.used >= 100) return null;
+    if (o.eta == null) return pctH(o.end, 0, win);
+    const at = new Date(Date.now() + o.eta);
+    return t("legend.end.full", { at: win === 7 ? CU.fmt.when(at) : at.toLocaleTimeString(CU.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }) });
+  };
+  const endOf = w => w.outlook ? w.outlook.end : null;
+  const landLi = (w, win, key) => { const v = landing(w, win); return v == null ? "" : li("ring", "var(--text)", t(key), v, w.outlook.eta == null ? "var(--text)" : "var(--bad-ink)"); };
+
   /* ---------------- detailed view: two cards ---------------- */
   function detail(m) {
     const { five, seven } = m;
@@ -32,7 +43,7 @@ window.CU = window.CU || {};
         <div class="card-head"><h2>${t("card.five")}</h2>${pill(CU.status(five.used, five.pace))}</div>
         ${CU.gauge({
           label: t("card.five"),
-          rings: [{ r: 118, width: 20, used: five.used, color: ringColor(five.used, BLUE), limit: five.limit, time: CU.gaugeTime("five", five.reset && five.reset.getTime()),
+          rings: [{ r: 118, width: 20, used: five.used, color: ringColor(five.used, BLUE), end: endOf(five), limit: five.limit, time: CU.gaugeTime("five", five.reset && five.reset.getTime()),
                     markers: [{ v: five.pace, color: BLUE_INK }, { v: five.weekPace, color: CLAY_INK }] }],
           center: [{ dy: 10, text: big(five.used, 5), size: 56, serif: true },
                    { dy: 36, text: t("gauge.used"), size: 15, fill: "var(--muted)" }],
@@ -40,6 +51,7 @@ window.CU = window.CU || {};
         })}
         <ul class="legend">
           ${li("dot", ringColor(five.used, BLUE), t("legend.used"), pctH(five.used, 0, 5), BLUE_INK)}
+          ${landLi(five, 5, "legend.end")}
           ${li("tri", BLUE_INK, t("legend.pace5"), pctH(five.pace, 0, 5))}
           ${li("tri", CLAY_INK, t("legend.limit5"), limit5(five.weekPace))}
           ${li("sp", "", t("legend.max5"), pctH(five.maxRate, 1, 5) + t("unit.perhour"))}
@@ -52,13 +64,14 @@ window.CU = window.CU || {};
         <div class="card-head"><h2>${t("card.seven")}</h2><div class="pills">${promoPill(m)}${pill(CU.status(seven.used, seven.pace))}</div></div>
         ${CU.gauge({
           label: t("card.seven"),
-          rings: [{ r: 118, width: 20, used: seven.used, color: ringColor(seven.used, CLAY), limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
+          rings: [{ r: 118, width: 20, used: seven.used, color: ringColor(seven.used, CLAY), end: endOf(seven), limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
           center: [{ dy: 10, text: big(seven.used, 7), size: 56, serif: true },
                    { dy: 36, text: t("gauge.used"), size: 15, fill: "var(--muted)" }],
           footer: resetText(seven),
         })}
         <ul class="legend">
           ${li("dot", ringColor(seven.used, CLAY), t("legend.used"), pctH(seven.used, 0, 7), CLAY_INK)}
+          ${landLi(seven, 7, "legend.end")}
           ${li("tri", CLAY_INK, t(m.workHours ? "legend.pace7.work" : "legend.pace7"), pctH(seven.pace, 0, 7))}
           ${li("sp", "", t("legend.perday"), pctH(seven.ratePerDay, 1, 7) + " " + t("unit.perday"))}
           ${five.has ? li("sp", "", t("legend.sessions"), "≈ " + num(seven.sessionsLeft)) : ""}
@@ -76,8 +89,8 @@ window.CU = window.CU || {};
     const svg = CU.gauge({
       label: t(five.has ? "gauge.aria.compact" : "card.seven"),
       rings: [
-        { r: 126, width: 16, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK, side: "out" }] },
-        five.has && { r: 92, width: 16, used: five.used, color: BLUE, limit: five.limit,
+        { r: 126, width: 16, used: seven.used, color: CLAY, end: endOf(seven), limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK, side: "out" }] },
+        five.has && { r: 92, width: 16, used: five.used, color: BLUE, end: endOf(five), limit: five.limit,
           time: Object.assign({ side: "in" }, CU.gaugeTime("five", five.reset && five.reset.getTime(), false)),
           markers: [{ v: five.pace, color: BLUE_INK, side: "in" }, { v: five.weekPace, color: CLAY_INK, side: "out" }] },
       ].filter(Boolean),
@@ -102,6 +115,7 @@ window.CU = window.CU || {};
         <ul class="legend">
           ${five.has ? li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5)) + li("tri", CLAY_INK, t("compact.legend.limit5"), limit5(five.weekPace)) : ""}
           ${li("tri", CLAY_INK, t("compact.legend.pace7"), pctH(seven.pace, 0, 7))}
+          ${five.has ? landLi(five, 5, "compact.legend.end5") : ""}${landLi(seven, 7, "compact.legend.end7")}
         </ul>
         <p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>
         <div class="stats">

@@ -1,6 +1,7 @@
 /* gauge.js: SVG drawing of the gauges (270 degree arc, from bottom-left to bottom-right).
    CU.gauge({ rings, center, footer, label }) -> SVG string.
      rings  : [{ r, width, used, color, limit (optional: green up to it, red beyond), markers: [{ v, color, side: "out" | "in" }],
+                end (optional): % used at the reset if the pace stays the same, drawn as a dotted arc from `used`,
                 time (optional): { side: "out" | "in", marks: [{ v, len: 1 | 2 | 3 }], labels: [{ v, text }] } }]
               (the first one is the outermost). Time marks sit outside the outer ring (or inside an inner ring), the
               % graduations (every 10 %) inside the outer ring, so the two scales never mix.
@@ -85,6 +86,22 @@ window.CU = window.CU || {};
     return s + `</g>`;
   }
 
+  /* The projection: dots along the middle of the ring from the usage to where it lands at the reset, then an open circle
+     there; when it would run past 100 %, the dots reach the end of the ring, which gets a solid stop instead. */
+  function projection(ring) {
+    if (ring.end == null || !isFinite(ring.end) || ring.used >= 100) return "";
+    const gap = 100 * (ring.width / 2 + 4) / (SWEEP * Math.PI / 180 * ring.r);      // clear of the round end of the usage arc
+    const from = clamp(ring.used) + (ring.used > 0.3 ? gap : 0), over = ring.end >= 100, to = over ? 100 : ring.end;
+    if (to - from < gap / 2) return "";
+    const id = "pj" + (++uid), w = ring.width, end = pt(to, ring.r), stop = to - (over ? 0 : gap * 0.75);
+    const a = pt(100, ring.r - w / 2 - 5), b = pt(100, ring.r + w / 2 + 5);
+    const reveal = `<mask id="${id}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="360" height="340"><path class="reveal" pathLength="1" d="${arc(from, 100, ring.r)}" fill="none" stroke="#fff" stroke-width="${w + 4}"/></mask>`;
+    return reveal + `<g class="proj" mask="url(#${id})">`
+      + (stop > from ? `<path d="${arc(from, stop, ring.r)}" fill="none" stroke="var(--text)" stroke-width="${f(w * 0.24)}" stroke-linecap="round" stroke-dasharray="0.1 ${f(w * 0.48)}"/>` : "") + `</g>`
+      + (over ? `<g class="land">${line(a, b, "var(--bad)", 5)}</g>`
+              : `<circle class="land" cx="${f(end[0])}" cy="${f(end[1])}" r="${f(w * 0.34)}" fill="var(--card)" stroke="var(--text)" stroke-width="2.4"/>`);
+  }
+
   /* time graduations of a window [end - length, end] (ms). 5 hours: a mark every 15 min, hours labelled 1 h..5 h.
      A week: a long mark at each local midnight, the day's initial in the middle of each day (when there is room). */
   CU.gaugeTime = function (kind, end, labels = true) {
@@ -121,6 +138,7 @@ window.CU = window.CU || {};
       if (ring.used > 0.3)
         s += `<path d="${arc(0, clamp(ring.used), ring.r)}" fill="none" stroke="${ring.color}" stroke-width="${ring.width}" stroke-linecap="round"/>`;
     }
+    for (const ring of rings) s += projection(ring);
     for (const ring of rings) for (const m of ring.markers || []) s += marker(m, ring);
     for (const t of center) {
       s += `<text x="${CX}" y="${CY + t.dy}" text-anchor="middle" font-size="${t.size}" fill="${t.fill || "var(--text)"}"`

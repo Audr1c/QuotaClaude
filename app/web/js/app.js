@@ -375,7 +375,9 @@
 
   /* ---------- start ---------- */
   applyLanguage();
-  loadShared().then(() => { applyLanguage(); loadUpdate(); return loadData(); }).then(render);
+  document.body.classList.add("intro");                 // the projection draws itself on the first gauges only (style.css)
+  loadShared().then(() => { applyLanguage(); loadUpdate(); return loadData(); }).then(render)
+    .then(() => setTimeout(() => document.body.classList.remove("intro"), 700));
   setInterval(() => { if (document.visibilityState !== "hidden") loadUpdate(); }, 3600e3);
   // Periodic tick: new data (the poller can read every 30 s) and countdowns. Countdowns and pace markers depend on
   // the clock, so a full rebuild still happens every 60 s; in between, an unchanged page only gets its meta line refreshed.
