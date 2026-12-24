@@ -89,8 +89,9 @@
   /* ---------- the companion mod (tracker-bars): how to install it, until "hide" is pressed; always in the Panels dialog ---------- */
   const MOD_KEY = "cu.modHidden", MOD_URL = "https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars";
   const modSteps = () => `<p>${CU.t("mod.what")} <a href="${MOD_URL}" target="_blank" rel="noopener noreferrer">${CU.t("mod.more")}</a></p>`
-    + `<p>${CU.t("mod.how")}</p><ol><li>${command("/plugin marketplace add Audr1c/claude-plugins-marketplace")}</li>`
-    + `<li>${command("/plugin install tracker-bars@audr1c")}</li><li>${command("/reload-plugins")}</li></ol>`;
+    + `<p>${CU.t("mod.how")}</p><ol><li>${command("claude plugin marketplace add Audr1c/claude-plugins-marketplace")}</li>`
+    + `<li>${command("claude plugin install tracker-bars@audr1c")}</li></ol>`
+    + `<p>${CU.t("mod.then")} <a href="https://code.claude.com/docs/en/quickstart" target="_blank" rel="noopener noreferrer">${CU.t("mod.noclaude")}</a></p>`;
   function showMod() {
     const el = $("mod");
     try { el.hidden = localStorage.getItem(MOD_KEY) === "1"; } catch (e) { el.hidden = false; }
