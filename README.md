@@ -12,7 +12,7 @@ Logs your Claude **5-hour** and **7-day** quota (% used + reset times) to a CSV 
 
 > **Unofficial.** It uses an undocumented Anthropic endpoint (`/api/oauth/usage`) that may change or disappear without notice.
 
-> **Companion mod: [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Usage bars above the prompt in the Claude desktop app (5-hour window, week, context, with a pace marker), in the same colours. Install it with `/plugin marketplace add Audr1c/claude-plugins-marketplace` then `/plugin install tracker-bars@audr1c`. Each works without the other.
+> **Companion mod: [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Usage bars above the prompt in the Claude desktop app (5-hour window, week, context, with a pace marker), in the same colours. Install it with `/plugin marketplace add Audr1c/claude-plugins-marketplace` then `/plugin install tracker-bars@audr1c` (the widget has these commands with a copy button, at the bottom of the page and under **Panels**). Each works without the other.
 
 ## Quick start
 
@@ -43,7 +43,7 @@ Then comes an arrow-key menu, grouped (See · Readings · Settings · Maintenanc
 - **Status** – last reading, poller state (with the time of the next reading), server state.
 - **Update the tracker** – gets the latest version from GitHub: `git pull` in a clone, otherwise the ZIP of the main branch over the code files. Your readings (`app/data/`) are never touched; a running widget server is restarted on the new code.
 
-  **New version notice**: when the widget or the menu is open, the tracker reads the version number (`app/VERSION`) on GitHub, at most once a day, and shows a banner with the command to run when yours is older. Nothing is installed by itself and no usage data is sent. Turn it off under **Panels** in the widget.
+  **New version notice**: when the widget or the menu is open, the tracker reads the version number (`app/VERSION`) on GitHub, at most once a day, and shows a banner when yours is older. **Update** in that banner does everything: it takes the main branch of this repository, restarts the server, reloads the page, and the automatic readings follow within about a minute. The button only works in a browser on the same computer, never on a hub; elsewhere, or if the update fails, the banner gives the command to run. Nothing is installed without a click and no usage data is sent. Turn it off under **Panels** in the widget.
 - **Quick setup**, **Run tests**, **Language**, **Quit**.
 
 ### The widget

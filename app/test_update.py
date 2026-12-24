@@ -8,7 +8,9 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
+import poller
 from launcher import update as upd
 
 
@@ -100,6 +102,32 @@ class GitUpdate(unittest.TestCase):
             upd.update(self.mine)
         self.assertEqual(ctx.exception.code, "dirty")
         self.assertEqual((self.mine / "a.txt").read_text(encoding="utf-8"), "local")
+
+    def test_the_button_takes_the_official_main_whatever_the_remote_is(self):
+        self.git(self.mine, "remote", "set-url", "origin", str(self.tmp / "somewhere-else"))
+        self.assertEqual(upd.update(self.mine, url=str(self.tmp / "origin.git"))["changed"], 1)
+        self.assertEqual((self.mine / "a.txt").read_text(encoding="utf-8"), "2")
+
+    def test_the_button_leaves_another_branch_alone(self):
+        self.git(self.mine, "switch", "-q", "-c", "mine")
+        with self.assertRaises(upd.UpdateError) as ctx:
+            upd.update(self.mine, url=str(self.tmp / "origin.git"))
+        self.assertEqual((ctx.exception.code, ctx.exception.detail), ("branch", "mine"))
+        self.assertEqual((self.mine / "a.txt").read_text(encoding="utf-8"), "1")
+
+
+class PollerRestart(unittest.TestCase):
+    def run_it(self, now, loads):
+        lock = mock.Mock()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(poller, "current_version", return_value=now), \
+                mock.patch.object(poller.time, "sleep"), mock.patch.object(poller.restart, "loads", return_value=loads), \
+                mock.patch.object(poller.restart, "replace_process") as replace:
+            return poller.restart_if_updated(Path(d), "1.0.0", lock), replace.called, lock.close.called
+
+    def test_only_on_a_new_version_that_loads(self):
+        self.assertEqual(self.run_it("1.0.0", True), ("1.0.0", False, False))
+        self.assertEqual(self.run_it("1.1.0", True), ("1.1.0", True, True))
+        self.assertEqual(self.run_it("1.1.0", False), ("1.1.0", False, False))       # broken code: keeps running, and its lock
 
 
 if __name__ == "__main__":

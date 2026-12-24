@@ -74,19 +74,91 @@
     return `<div class="err-line">${esc(CU.t("error.prefix", { msg }))}</div><details${open}><summary>${CU.t("diag.summary")}</summary>${detail}</details>`;
   }
 
+  /* ---------- a command to run, with a button that copies it ---------- */
+  const command = c => `<span class="cmd"><code>${esc(c)}</code><button type="button" class="btn small" data-copy="${esc(c)}">${CU.t("copy")}</button></span>`;
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    const say = key => { b.textContent = CU.t(key); clearTimeout(b.timer); b.timer = setTimeout(() => { b.textContent = CU.t("copy"); }, 2000); };
+    (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy) : Promise.reject()).then(() => say("copied"), () => {
+      getSelection().selectAllChildren(b.previousElementSibling);     // no clipboard access: the command is selected, ready for Ctrl+C
+      say("copy.manual");
+    });
+  });
+
+  /* ---------- the companion mod (tracker-bars): how to install it, until "hide" is pressed; always in the Panels dialog ---------- */
+  const MOD_KEY = "cu.modHidden", MOD_URL = "https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars";
+  const modSteps = () => `<p>${CU.t("mod.what")} <a href="${MOD_URL}" target="_blank" rel="noopener noreferrer">${CU.t("mod.more")}</a></p>`
+    + `<p>${CU.t("mod.how")}</p><ol><li>${command("/plugin marketplace add Audr1c/claude-plugins-marketplace")}</li>`
+    + `<li>${command("/plugin install tracker-bars@audr1c")}</li><li>${command("/reload-plugins")}</li></ol>`;
+  function showMod() {
+    const el = $("mod");
+    try { el.hidden = localStorage.getItem(MOD_KEY) === "1"; } catch (e) { el.hidden = false; }
+    if (!el.hidden) el.innerHTML = `<summary>${CU.t("mod.title")}</summary>${modSteps()}<button type="button" class="btn small" id="mod-hide">${CU.t("mod.hide")}</button>`;
+  }
+  $("mod").addEventListener("click", e => {
+    if (e.target.id !== "mod-hide") return;
+    try { localStorage.setItem(MOD_KEY, "1"); } catch (err) { /* hidden for this visit only */ }
+    $("mod").hidden = true;
+  });
+
   /* ---------- "a new version is out": the server compares version numbers (launcher/update.py), the page only says so ---------- */
   const HIDE_KEY = "cu.updateHidden";
-  let updateInfo = null, updateCheck = true;
+  let updateInfo = null, updateCheck = true, updating = "", updateError = null;          // updating: "" | "busy" | "done"
+  const DONE_KEY = "cu.updated";                       // the version just installed, said once after the reload
+  try { if (sessionStorage.getItem(DONE_KEY)) updating = "done"; } catch (e) { /* ignore */ }
   function showUpdate() {
     const u = updateInfo, el = $("update");
+    const close = `<button type="button" class="btn update-hide" title="${CU.t(updating === "done" ? "close" : "update.hide")}" aria-label="${CU.t(updating === "done" ? "close" : "update.hide")}">✕</button>`;
+    if (updating === "done") {
+      el.hidden = false;
+      el.innerHTML = `<span>${CU.t("update.done", { v: esc(sessionStorage.getItem(DONE_KEY)) })}</span>${close}`;
+      return;
+    }
+    if (updating === "busy") {
+      el.hidden = false;
+      el.innerHTML = `<span>${CU.t("update.busy")}</span>`;
+      return;
+    }
     let hidden = null;
     try { hidden = localStorage.getItem(HIDE_KEY); } catch (e) { /* ignore */ }
     el.hidden = !(updateCheck && u && u.available && u.latest !== hidden);
-    if (!el.hidden) el.innerHTML = `<span>${CU.t("update.available", { latest: esc(u.latest), current: esc(u.current) })}</span><code>python app/run.py update</code>`
-      + `<button type="button" class="btn" title="${CU.t("update.hide")}" aria-label="${CU.t("update.hide")}">✕</button>`;
+    if (el.hidden) return;
+    const cmd = command("python app/run.py update"), v = { latest: esc(u.latest), current: esc(u.current) };
+    if (updateError) {
+      const key = "update.fail." + updateError.code;
+      el.innerHTML = `<span>${CU.t(CU.hasText(key) ? key : "update.fail.other", { msg: esc(updateError.error) })}</span>${cmd}${close}`;
+    } else if (u.can_update) el.innerHTML = `<span>${CU.t("update.new", v)}</span><button type="button" class="btn small" id="update-now">${CU.t("update.now")}</button>${close}`;
+    else el.innerHTML = `<span>${CU.t("update.available", v)}</span>${cmd}${close}`;
+  }
+  /* The server installs the version, answers, then restarts. Its "boot" changes once it is back: the page reloads. */
+  async function runUpdate() {
+    updating = "busy"; updateError = null; showUpdate();
+    try {
+      const r = await fetch("/api/v1/update", { method: "POST" });
+      const res = await r.json();
+      if (!res.ok) throw { code: res.code || "other", error: res.error || "HTTP " + r.status };
+      if (res.skipped.length) throw { code: "skipped", error: res.skipped.join(", ") };
+      for (let i = 0; i < 60; i++) {
+        await new Promise(ok => setTimeout(ok, 500));
+        const p = await fetch("/api/ping", { cache: "no-store" }).then(x => x.json()).catch(() => null);
+        if (!p || p.boot === res.boot) continue;
+        try { sessionStorage.setItem(DONE_KEY, updateInfo.latest); } catch (e) { /* not said, then */ }
+        return location.reload();
+      }
+      throw { code: "back", error: "" };
+    } catch (e) {
+      updating = ""; updateError = { code: e.code || "other", error: e.error || e.message || "" }; showUpdate();
+    }
   }
   $("update").addEventListener("click", e => {
-    if (!e.target.closest("button")) return;
+    if (e.target.id === "update-now") return void runUpdate();
+    if (!e.target.closest(".update-hide")) return;
+    if (updating === "done") {
+      updating = "";
+      try { sessionStorage.removeItem(DONE_KEY); } catch (err) { /* ignore */ }
+      return showUpdate();
+    }
     try { localStorage.setItem(HIDE_KEY, updateInfo.latest); } catch (err) { /* ignore */ }
     $("update").hidden = true;
   });
@@ -285,6 +357,7 @@
     document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === CU.lang)));
     if (!SERVED) refreshBtn.title = CU.t("refresh.disabled");
     showUpdate();
+    showMod();
     render();
   }
   document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { CU.setLang(b.dataset.lang); share({ lang: CU.lang }); applyLanguage(); }));
@@ -351,7 +424,8 @@
       + `<span class="knob" aria-hidden="true"></span><span class="switch-label">${CU.t("panels.k." + k)}<small>${CU.t("panels.d." + k)}</small></span></label>`).join("")
       + `<p class="note">${CU.t("panels.note")}</p>`
       + (SERVED ? `<label class="switch row"><input type="checkbox" id="update-check"${updateCheck ? " checked" : ""}><span class="knob" aria-hidden="true"></span>`
-        + `<span class="switch-label">${CU.t("update.check")}<small>${CU.t("update.check.d")}</small></span></label>` : "");
+        + `<span class="switch-label">${CU.t("update.check")}<small>${CU.t("update.check.d")}</small></span></label>` : "")
+      + `<section class="mod"><h3>${CU.t("mod.title")}</h3>${modSteps()}</section>`;
   }
   $("panels-open").addEventListener("click", () => { panelsBody(); if (pdlg.showModal) pdlg.showModal(); else pdlg.setAttribute("open", ""); });
   $("panels-close").addEventListener("click", () => pdlg.close ? pdlg.close() : pdlg.removeAttribute("open"));

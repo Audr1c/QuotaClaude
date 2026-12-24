@@ -13,6 +13,8 @@ Timing (the ladder):
   - expired token (401, or expiresAt already past) -> the poller watches ~/.claude/.credentials.json and
     reads again as soon as Claude Code renews it, instead of waiting for the next step.
 
+After an update of the tracker (app/VERSION changed), the poller restarts by itself on the new code, within a minute or so.
+
 Only one poller runs at a time (lock on data/poller.lock). Its state is written to data/poller.json
 (next reading time, current step), which the widget and the launcher read.
 """
@@ -27,10 +29,13 @@ import time
 from pathlib import Path
 
 import claude_usage as cu
+from launcher import restart
+from launcher.update import current_version
 
 LADDER_S = (30, 60, 180, 300, 420, 600)   # delay after a change, then after each reading without change
 RATE_LIMITED_S = 120                       # delay after HTTP 429
 TICK_S = 5                                 # slice while watching the credentials file
+SETTLE_S = 10                              # after a version change: time for the update to finish writing its files
 MAX_SLEEP_S = 60                           # longest slice otherwise: a stop request or clock change is noticed
 
 AUTH_CODES = ("auth", "token_expired")     # fixed by Claude Code renewing the credentials file
@@ -139,6 +144,21 @@ def stop(data_dir: Path = cu.DATA_DIR) -> bool:
 
 # --------------------------------------------------------------------------- loop
 
+def restart_if_updated(data_dir: Path, version: str, lock) -> str:
+    """Restarts on the new code when app/VERSION is no longer `version`; else returns the version to compare with next."""
+    if current_version() == version:
+        return version
+    time.sleep(SETTLE_S)
+    new = current_version()
+    if not restart.loads("poller"):
+        cu.log(data_dir, f"POLLER version {new} does not load: still running {version}")
+        return new                                        # said once, not every minute
+    cu.log(data_dir, f"POLLER restarting: version {version} -> {new}")
+    lock.close()
+    restart.replace_process("poller.py", [])
+    return new
+
+
 def write_state(data_dir: Path, **fields) -> None:
     try:
         cu._atomic_write(data_dir / STATE_NAME, json.dumps(fields, indent=1))
@@ -155,6 +175,7 @@ def loop(data_dir: Path = cu.DATA_DIR) -> int:
     if hasattr(signal, "SIGTERM") and os.name != "nt":
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # systemctl stop / kill: still log "stopped"
     started = cu.iso(cu.now_utc())
+    version = current_version()
     cu.log(data_dir, f"POLLER started (pid {os.getpid()}), ladder {'/'.join(str(s) for s in LADDER_S)} s")
     step = len(LADDER_S) - 1
     try:
@@ -180,6 +201,7 @@ def loop(data_dir: Path = cu.DATA_DIR) -> int:
                         delay_s=delay, step=step, reason=reason, ladder_s=list(LADDER_S))
             while time.time() < due:
                 time.sleep(sleep_slice(due - time.time(), watch is not None))
+                version = restart_if_updated(data_dir, version, lock)
                 if watch is not None and credentials_stamp() != watch:
                     cu.log(data_dir, "POLLER credentials file renewed: reading now")
                     time.sleep(1)                         # let Claude Code finish writing it
