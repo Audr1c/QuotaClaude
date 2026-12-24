@@ -219,6 +219,29 @@ class ApiTests(unittest.TestCase):
             prefs = settings.load(Path(d))
         self.assertEqual((prefs["level"], prefs["notes"]), ("auto", False))
 
+    def test_update_button_is_guarded(self):
+        S, upd = self.server, self.server.upd
+        origin, out = {"Origin": f"http://127.0.0.1:{self.port}"}, {"current": "1.0.0", "latest": "9.9.9", "available": True}
+        post = lambda h: self.request("POST", "/api/v1/update", headers=h)
+        with mock.patch.object(upd, "check", return_value=out) as check, \
+                mock.patch.object(upd, "update_official", side_effect=upd.UpdateError("dirty", " M x")) as run:
+            self.assertEqual(self.request("GET", "/api/v1/update")[1]["can_update"], True)
+            self.assertEqual(post({})[0], 403)                                       # no Origin: not the widget
+            self.assertEqual(post({"Origin": "http://evil.example"})[0], 403)
+            self.assertEqual(post(dict(origin, **{"Sec-Fetch-Site": "cross-site"}))[0], 403)
+            self.srv.allowed_hosts = ("nas.example",)                                 # through a proxy or Tailscale
+            try:
+                self.assertEqual(post({"Host": "nas.example", "Origin": "http://nas.example"})[1]["code"], "remote")
+            finally:
+                self.srv.allowed_hosts = ()
+            with mock.patch.object(S.Handler, "_client_local", return_value=False):
+                self.assertEqual(post(origin)[1]["code"], "remote")
+            self.assertFalse(run.called)
+            self.assertEqual(post(origin), (502, {"code": "dirty", "error": " M x"}))
+            check.return_value = dict(out, available=False)
+            self.assertEqual(post(origin)[1]["code"], "none")
+            self.assertEqual(run.call_count, 1)
+
     def test_too_many_changes_are_refused(self):
         codes = [self.post_config({"notes": True})[0] for _ in range(self.server.CONFIG_POSTS[0] + 2)]
         self.assertEqual(codes[0], 200)

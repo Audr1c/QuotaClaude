@@ -22,6 +22,8 @@ Routes:
     GET  /api/v1/model[?hours=N]     -> the gauge values, limits and paces computed here (model.py), ready to draw
     GET  /api/v1/config              -> shared widget settings (settings.py)
     GET  /api/v1/update              -> is a newer version out? (GitHub asked at most once a day, launcher/update.py)
+    POST /api/v1/update              -> installs that newer version from GitHub, then this server restarts on it. Only from
+                                        the widget opened on this machine: never on a hub, never when none is out
     POST /api/v1/config              -> change some of them: JSON object, validated; same Origin rule as /api/refresh
   Hub (HUB-1), only with --token-file:
     POST /api/readings               -> a reading pushed by a PC (Authorization: Bearer <API token>), see hub.py
@@ -40,6 +42,7 @@ import importlib
 import json
 import os
 import socket
+import sys
 import threading
 import time
 import urllib.request
@@ -51,6 +54,7 @@ import claude_usage as cu
 import hub
 import model
 import settings
+from launcher import restart
 from launcher import update as upd
 
 ROOT = Path(__file__).resolve().parent
@@ -64,6 +68,8 @@ CONFIG_POSTS = (20, 10.0)                   # at most 20 settings changes per 10
 _config_posts: list = []
 _reading_posts: list = []
 MAX_BODY = 4096
+_update_lock = threading.Lock()
+BOOT = f"{os.getpid()}-{time.time_ns()}"     # changes at each start: the page sees that the server has restarted
 
 # Sent with every answer. The page has no inline script or handler, so scripts can be limited to our own files.
 SECURITY_HEADERS = {
@@ -189,7 +195,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(403, {"error": "host refused"})
         path = self.path.split("?", 1)[0]
         if path == "/api/ping" and (self._client_local() or self._auth_ok()):   # the launcher, on this machine
-            return self._json(200, {"app": APP_ID, "pid": os.getpid()})
+            return self._json(200, {"app": APP_ID, "pid": os.getpid(), "boot": BOOT})
         if not self._auth_ok():
             given = self._query().get("token")
             tok = getattr(self.server, "api_token", None)
@@ -254,10 +260,39 @@ class Handler(BaseHTTPRequestHandler):
             m = model.compute(state, time.time() * 1000, hours) if state else None
             return self._json(200, m) if m else self._json(404, {"error": "no reading yet"})
         if name == "update":
-            return self._json(200, dict(upd.check(cu.DATA_DIR, settings.load()["update_check"]), schema=1))
+            return self._json(200, dict(upd.check(cu.DATA_DIR, settings.load()["update_check"]), schema=1,
+                                         can_update=self._may_update()))
         if name == "config":
             return self._json(200, {"schema": 1, "widget": settings.load()})
         return self._not_found()
+
+    def _may_update(self) -> bool:
+        """The update button changes code on this machine: only for a browser on this machine, at a local address, and
+        never on a hub (API token, or listening on the network)."""
+        port = self.server.server_address[1]
+        return (self._client_local() and self.server.server_address[0] in ("127.0.0.1", "::1")
+                and getattr(self.server, "api_token", None) is None
+                and (self.headers.get("Host") or "").lower() in (f"127.0.0.1:{port}", f"localhost:{port}", f"claude.localhost:{port}"))
+
+    def _post_update(self):
+        if not self._may_update():
+            return self._json(403, {"code": "remote", "error": "only from the widget opened on this machine"})
+        if not _update_lock.acquire(blocking=False):
+            return self._json(409, {"code": "busy", "error": "an update is already running"})
+        try:
+            if not upd.check(cu.DATA_DIR, settings.load()["update_check"])["available"]:
+                return self._json(409, {"code": "none", "error": "no newer version"})
+            try:
+                res = upd.update_official(ROOT.parent)
+            except upd.UpdateError as e:
+                return self._json(502, {"code": e.code, "error": e.detail[:500]})
+            if not restart.loads("server"):
+                return self._json(500, {"code": "restart", "error": "the new code does not load"})
+            self._json(200, {"ok": True, "boot": BOOT, "changed": res["changed"], "skipped": res["skipped"]})
+            self.server.restart = True
+            threading.Thread(target=self.server.shutdown, daemon=True).start()     # main() then restarts the process
+        finally:
+            _update_lock.release()
 
     def _origin_ok(self) -> bool:
         # Only the widget itself: a browser always sends Origin on a POST, so a missing one is not the widget.
@@ -311,12 +346,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(401, {"error": "API token required"})
         if path == "/api/readings":
             return self._post_reading()
-        if path not in ("/api/refresh", "/api/v1/config"):
+        if path not in ("/api/refresh", "/api/v1/config", "/api/v1/update"):
             return self._not_found()
         if not self._origin_ok():
             return self._json(403, {"error": "origin refused"})
         if path == "/api/v1/config":
             return self._post_config()
+        if path == "/api/v1/update":
+            return self._post_update()
         with _refresh_lock:
             if time.monotonic() - _last_refresh[0] < MIN_REFRESH_GAP_S:     # clicks in a row must not turn into 429s
                 return self._json(200, {"ok": True, "cached": True, "error": None, "state": self._saved_state()})
@@ -403,6 +440,9 @@ def main() -> int:
         pass
     finally:
         srv.server_close()
+    if getattr(srv, "restart", False):
+        with _refresh_lock:                             # a reading in progress ends first
+            restart.replace_process("server.py", [a for a in sys.argv[1:] if a != "--open"])
     return 0
 
 

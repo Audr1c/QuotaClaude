@@ -5,6 +5,8 @@ Two cases:
 - a git clone: `git pull --ff-only` (refused when tracked files have local changes, so nothing is lost);
 - a ZIP download (no .git): download the main branch as a ZIP and write over the code files that changed.
   Nothing is deleted, and app/data/ is never written.
+The widget's "Update" button uses `update_official`: the same, but a clone only ever takes the main branch of REPO,
+whatever its own remotes are, and is left alone when it is on another branch.
 Also tells whether a newer version exists (`check`): app/VERSION here against the one on the main branch, at most once a
 day, only when the widget or the menu is open, and never with "update_check": false in the widget settings.
 Standard library only.
@@ -25,6 +27,7 @@ import zipfile
 from pathlib import Path
 
 REPO = "Audr1c/QuotaClaude"
+GIT_URL = f"https://github.com/{REPO}.git"
 ZIP_URL = f"https://codeload.github.com/{REPO}/zip/refs/heads/main"
 VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/app/VERSION"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
@@ -103,18 +106,28 @@ def is_git_clone(root: Path) -> bool:
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=120)
+    try:
+        # nobody is there to answer when the widget's server runs this: a password prompt must fail, not wait
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=120,
+                              stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                              creationflags=0x08000000 if os.name == "nt" else 0)      # CREATE_NO_WINDOW
+    except (OSError, subprocess.SubprocessError) as e:
+        raise UpdateError("git", str(e)) from e
 
 
-def update_git(root: Path) -> dict:
-    """`git pull --ff-only`. Returns {"how": "git", "changed": number of new commits, "log": [lines]}."""
+def update_git(root: Path, url: str | None = None) -> dict:
+    """`git pull --ff-only`, or with `url` the main branch of that repository. Returns {"how": "git", "changed": number of new commits, "log": [lines]}."""
     dirty = _git(root, "status", "--porcelain", "--untracked-files=no")
     if dirty.returncode != 0:
         raise UpdateError("git", dirty.stderr.strip())
     if dirty.stdout.strip():
         raise UpdateError("dirty", dirty.stdout.strip())
+    if url:
+        branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        if branch != "main":
+            raise UpdateError("branch", branch)
     before = _git(root, "rev-parse", "HEAD").stdout.strip()
-    pull = _git(root, "pull", "--ff-only")
+    pull = _git(root, "pull", "--ff-only", *((url, "main") if url else ()))
     if pull.returncode != 0:
         raise UpdateError("git", (pull.stderr or pull.stdout).strip())
     after = _git(root, "rev-parse", "HEAD").stdout.strip()
@@ -166,10 +179,15 @@ def update_zip(root: Path, data: bytes) -> dict:
     return {"how": "zip", "changed": changed, "log": [], "skipped": skipped}
 
 
-def update(root: Path, fetch=download_zip) -> dict:
+def update_official(root: Path) -> dict:
+    """What the widget's button runs: always the main branch of REPO."""
+    return update(root, url=GIT_URL)
+
+
+def update(root: Path, fetch=download_zip, url: str | None = None) -> dict:
     """Update `root` (the folder that holds app/) from GitHub; see the module docstring."""
     if is_git_clone(root):
-        return update_git(root)
+        return update_git(root, url)
     try:
         data = fetch()
     except OSError as e:                                  # URLError is an OSError

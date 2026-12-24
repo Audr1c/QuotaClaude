@@ -308,8 +308,18 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 /* ---------- misc ---------- */
 .update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 13px; }
 .update[hidden] { display: none; }
-.update code { padding: 2px 8px; border-radius: 6px; background: var(--track); user-select: all; }
-.update .btn { margin-left: auto; }
+.update .update-hide { margin-left: auto; }
+.cmd { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.cmd code { padding: 2px 8px; border-radius: 6px; background: var(--track); user-select: all; overflow-wrap: anywhere; min-width: 0; }
+.mod { font-size: 13px; }
+details.mod { margin-top: 14px; }
+details.mod[hidden], body[data-level="1"] details.mod, body[data-level="2"] details.mod, body[data-level="3"] details.mod { display: none; }
+details.mod > summary { cursor: pointer; color: var(--muted); }
+section.mod { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+section.mod h3 { margin: 0; font-size: 14px; }
+.mod p { margin: 8px 0; }
+.mod a { color: var(--clay-ink); }
+.mod ol { margin: 8px 0 12px; padding-left: 22px; display: grid; gap: 8px; }
 .err { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--clay); color: var(--clay-ink); font-size: 13px; }
 .err details { margin-top: 6px; }
 .err summary { cursor: pointer; font-weight: 600; }

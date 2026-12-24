@@ -31,6 +31,8 @@ Contraintes communes : l'endpoint `GET /api/oauth/usage` n'est pas documenté (i
 | ✅ | Promotions datées (« usage ×2 ») et changements de forfait pris en compte dans le score et les dollars par %⁷ ; forfait sans limite de 5 h | 1.2.0 |
 | ✅ | Avis de nouvelle version (widget et menu), à partir de `app/VERSION` sur GitHub | 1.2.0 |
 | ✅ | Projection au reset sur l'anneau (et au-delà de 100 %), jauge rouge dès 85 %, page allégée : chiffres clés, cases des fenêtres restantes, coût par jour en colonnes, tableaux repliés ; contrastes et tailles de texte | 1.3.0 |
+| ✅ | Commandes d'installation du mod tracker-bars dans la page (bas de page et Panneaux), boutons pour copier les commandes | 1.4.0 |
+| ✅ | Bouton « Mettre à jour » dans la page : code, redémarrage du serveur et des relevés, page rechargée | 1.4.0 |
 
 Ce qui était vérifié et correct dès la 1.1.0 : écoute sur `127.0.0.1` seulement, contrôle `Host` (DNS rebinding), liste blanche de trois fichiers servis dans `data/`, aucun jeton dans les réponses, les logs, `errors.json` ou `last_response.json`.
 
