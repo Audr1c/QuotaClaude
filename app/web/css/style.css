@@ -166,6 +166,27 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 19px; margin: 0; }
 .x2 { font-size: 11px; font-weight: 600; color: var(--violet); }
 .promo-line { margin: 6px 0 0; font-size: 13px; color: var(--violet); }
 
+/* a few figures under a ring, the rest folded */
+.stats.keys { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); margin-top: 6px; }
+.stats.keys b { font-size: 18px; white-space: nowrap; }
+.stats.keys .bad b { color: var(--bad-ink); }
+.pips { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.pips > div { display: flex; gap: 4px; margin-bottom: 6px; }
+.pips i { flex: 1; max-width: 48px; height: 14px; border-radius: 3px; background: linear-gradient(90deg, var(--clay) var(--f), var(--track) var(--f)); }
+.pips b { color: var(--text); font-weight: 600; }
+.more { margin-top: 12px; }
+.more > summary { cursor: pointer; width: fit-content; padding: 4px 0; color: var(--muted); font-size: 13px; }
+.more > summary:hover { color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.chips span { display: inline-flex; align-items: center; gap: 6px; }
+.chips b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.share { gap: 2px; }
+.breakdown summary { flex-wrap: wrap; }
+.breakdown summary .qbtn { margin-left: auto; }
+.whole { flex-basis: 100%; }
+.whole .share { margin: 4px 0 0; }
+.breakdown[open] .whole { display: none; }
+
 svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 
 .legend { list-style: none; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 7px; }
@@ -317,10 +338,10 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 
 /* ---------- history charts ---------- */
 .chart { margin-top: 16px; padding-top: 14px; padding-bottom: 14px; }
-.chart summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-.chart summary::-webkit-details-marker { display: none; }
-.chart summary::before { content: "›"; color: var(--muted); transition: transform .15s; }
-.chart[open] summary::before { transform: rotate(90deg); }
+.chart > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.chart > summary::-webkit-details-marker { display: none; }
+.chart > summary::before { content: "›"; color: var(--muted); transition: transform .15s; }
+.chart[open] > summary::before { transform: rotate(90deg); }
 .chart h2 { font-size: 16px; }
 .chart .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
 .chart svg { display: block; width: 100%; height: auto; margin-top: 12px; }
@@ -356,7 +377,7 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 .eqs.tokens.types td:nth-child(n+2) { text-align: right; }
 .chart svg.mini:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 /* small screens: the charts are scaled down with their viewBox, so their axis labels need bigger units */
-@media (max-width: 600px) { .chart svg.plot .ax { font-size: 17px; } }
+@media (max-width: 600px) { .chart svg.plot .ax, .chart svg.days .ax { font-size: 17px; } }
 
 /* ---------- theme panel (THM-1) ---------- */
 .trows { display: grid; gap: 8px; margin-top: 10px; }

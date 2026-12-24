@@ -13,7 +13,7 @@
   const SERVED = location.protocol.startsWith("http");
   const LEVEL_KEY = "cu.detail", PANELS_KEY = "cu.panels", BREAKDOWN_KEY = "cu.breakdownOpen";
   const HOURS_KEY = "cu.hours", WORK_KEY = "cu.workHours";
-  const chartsOpen = {};
+  const chartsOpen = {}, moreOpen = {};                 // folded figures and tables that were opened: the page is rebuilt every minute
   let panels = {}, levelPref = "auto", breakdownOpen = false, hours = 8, workOn = false;
   try {
     const saved = parseInt(localStorage.getItem(HOURS_KEY), 10);
@@ -28,6 +28,7 @@
 
   // the breakdown <details> is recreated on every render: remember whether it is open
   $("app").addEventListener("toggle", e => {
+    if (e.target.dataset.more) { moreOpen[e.target.dataset.more] = e.target.open; return; }
     if (e.target.classList.contains("chart")) { chartsOpen[e.target.dataset.key] = e.target.open; return; }
     if (!e.target.classList.contains("breakdown")) return;
     breakdownOpen = e.target.open; CU.fitBars(e.target);
@@ -132,6 +133,7 @@
     }
     const restoreFocus = CU.captureFocus($("app"));          // the page is rebuilt below: keep the keyboard focus where it was
     $("app").innerHTML = CU.compose(m, level(), { breakdownOpen, chartsOpen, panels, cols: colsNow() });
+    document.querySelectorAll("[data-more]").forEach(d => { d.open = !!moreOpen[d.dataset.more]; });
     applyNotes();
     CU.fitBars($("app"));
     CU.chartsAfterRender($("app"));
@@ -196,7 +198,7 @@
   const titleOf = el => el.getAttribute("title") || (el.querySelector && el.querySelector(":scope > title") ? el.querySelector(":scope > title").textContent : "");
   document.addEventListener("click", e => {
     if (Date.now() - (CU.tipSuppress || 0) < 400) return;            // the end of a drag on a chart is not a tap
-    const el = e.target.closest && e.target.closest("#app svg.plot rect, #app svg.plot circle, #app .bars .day, #app .share span, #app .tbar span");
+    const el = e.target.closest && e.target.closest("#app svg.plot rect, #app svg.days rect, #app svg.plot circle, #app .bars .day, #app .share span, #app .tbar span");
     const text = el && titleOf(el);
     if (!text) { tip.hidden = true; return; }
     tip.textContent = text; tip.hidden = false;
