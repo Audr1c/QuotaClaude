@@ -100,6 +100,9 @@ window.CU = window.CU || {};
 
     five.has = !!D.five_hour && D.five_hour.pct != null;      // some plans have no 5-hour limit: nothing about it is shown
 
+    five.outlook = CU.outlook(five, FIVE_H);
+    seven.outlook = CU.outlook(seven, SEVEN_D);
+
     const promo = D.promo && Date.parse(D.promo.start) <= now && now < Date.parse(D.promo.end) ? D.promo : null;
     const fetched = D.fetched_at ? Date.parse(D.fetched_at) : null;
     return {
@@ -126,6 +129,18 @@ window.CU = window.CU || {};
         ? D.breakdown.rows.map(r => ({ key: r.key, name: r.name, share: r.pct || 0, quota: (r.pct || 0) * seven.used / 100, days: r.days || [] }))
         : [],
     };
+  };
+
+  /* Where a window ends up if usage goes on at the same pace: { end: % used at the reset, eta: ms before it is full, or
+     null when the reset comes first }. null in the first tenth of the window (too little to go on), or with no use.
+     Same rule as fullIn() in the tracker-bars mod. */
+  CU.outlook = function (w, length) {
+    if (!w.active) return null;
+    if (w.used >= 100) return { end: 100, eta: 0 };
+    const elapsed = length - w.left;
+    if (elapsed < length / 10 || w.used <= 0) return null;
+    const eta = elapsed * (100 - w.used) / w.used;
+    return { end: w.used * length / elapsed, eta: eta < w.left ? eta : null };
   };
 
   /* ahead of / behind the pace -> {kind, n}; the views turn it into text */

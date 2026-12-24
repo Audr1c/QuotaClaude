@@ -13,7 +13,7 @@
   const SERVED = location.protocol.startsWith("http");
   const LEVEL_KEY = "cu.detail", PANELS_KEY = "cu.panels", BREAKDOWN_KEY = "cu.breakdownOpen";
   const HOURS_KEY = "cu.hours", WORK_KEY = "cu.workHours";
-  const chartsOpen = {};
+  const chartsOpen = {}, moreOpen = {};                 // folded figures and tables that were opened: the page is rebuilt every minute
   let panels = {}, levelPref = "auto", breakdownOpen = false, hours = 8, workOn = false;
   try {
     const saved = parseInt(localStorage.getItem(HOURS_KEY), 10);
@@ -28,6 +28,7 @@
 
   // the breakdown <details> is recreated on every render: remember whether it is open
   $("app").addEventListener("toggle", e => {
+    if (e.target.dataset.more) { moreOpen[e.target.dataset.more] = e.target.open; return; }
     if (e.target.classList.contains("chart")) { chartsOpen[e.target.dataset.key] = e.target.open; return; }
     if (!e.target.classList.contains("breakdown")) return;
     breakdownOpen = e.target.open; CU.fitBars(e.target);
@@ -105,7 +106,7 @@
     const now = Date.now(), age = now - m.fetched.getTime();
     const due = pollerState && Date.parse(pollerState.next_at), wait = due - now;
     const next = wait > -60e3 ? " · " + CU.t("meta.next", { left: wait < 60e3 ? Math.max(0, Math.round(wait / 1e3)) + " s" : CU.fmt.left(wait) }) : "";
-    const n = m.samples != null ? `<span class="m-n">${CU.t("meta.n", { n: m.samples })}</span>` : "";
+    const n = m.samples != null ? `<span class="m-n">${CU.t(m.samples === 1 ? "meta.n.one" : "meta.n", { n: m.samples })}</span>` : "";
     el.innerHTML = CU.t("meta.updated", { at: CU.fmt.clock(m.fetched), ago: CU.fmt.ago(age) }) + n + `<span class="m-next">${next}</span>`;
     el.classList.toggle("stale", age > 30 * 60e3);
   }
@@ -132,6 +133,7 @@
     }
     const restoreFocus = CU.captureFocus($("app"));          // the page is rebuilt below: keep the keyboard focus where it was
     $("app").innerHTML = CU.compose(m, level(), { breakdownOpen, chartsOpen, panels, cols: colsNow() });
+    document.querySelectorAll("[data-more]").forEach(d => { d.open = !!moreOpen[d.dataset.more]; });
     applyNotes();
     CU.fitBars($("app"));
     CU.chartsAfterRender($("app"));
@@ -196,7 +198,7 @@
   const titleOf = el => el.getAttribute("title") || (el.querySelector && el.querySelector(":scope > title") ? el.querySelector(":scope > title").textContent : "");
   document.addEventListener("click", e => {
     if (Date.now() - (CU.tipSuppress || 0) < 400) return;            // the end of a drag on a chart is not a tap
-    const el = e.target.closest && e.target.closest("#app svg.plot rect, #app svg.plot circle, #app .bars .day, #app .share span, #app .tbar span");
+    const el = e.target.closest && e.target.closest("#app svg.plot rect, #app svg.days rect, #app svg.plot circle, #app .bars .day, #app .share span, #app .tbar span");
     const text = el && titleOf(el);
     if (!text) { tip.hidden = true; return; }
     tip.textContent = text; tip.hidden = false;
@@ -271,7 +273,7 @@
     autoLevel = next;
     return true;
   }
-  if (window.ResizeObserver) new ResizeObserver(() => { if (measure() && levelPref === "auto") { showLevel(); render(); } }).observe(document.querySelector(".wrap"));
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(() => { if (measure() && levelPref === "auto") { showLevel(); render(); } })).observe(document.querySelector(".wrap"));
   autoLevel = levelFor(document.querySelector(".wrap").clientWidth - 32);
 
   /* ---------- language switch ---------- */
@@ -375,7 +377,9 @@
 
   /* ---------- start ---------- */
   applyLanguage();
-  loadShared().then(() => { applyLanguage(); loadUpdate(); return loadData(); }).then(render);
+  document.body.classList.add("intro");                 // the projection draws itself on the first gauges only (style.css)
+  loadShared().then(() => { applyLanguage(); loadUpdate(); return loadData(); }).then(render)
+    .then(() => setTimeout(() => document.body.classList.remove("intro"), 700));
   setInterval(() => { if (document.visibilityState !== "hidden") loadUpdate(); }, 3600e3);
   // Periodic tick: new data (the poller can read every 30 s) and countdowns. Countdowns and pace markers depend on
   // the clock, so a full rebuild still happens every 60 s; in between, an unchanged page only gets its meta line refreshed.

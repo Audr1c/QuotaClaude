@@ -10,14 +10,50 @@ window.CU = window.CU || {};
   const big = (v, w) => `${Math.round(v)}<tspan font-size="0.48em">%</tspan><tspan font-size="0.3em" dy="-0.9em" fill-opacity="0.7">${w}</tspan>`;
 
   const pill = (st, prefix = "") => st ? `<span class="pill ${st.kind}">${prefix}${t("status." + st.kind, { n: st.n })}</span>` : "";
-  const li = (kind, color, lbl, val) =>
+  const FULL = 85;                                       // % from which a ring turns red: same threshold as the tracker-bars mod.
+                                                         // Not in the compact view: two red rings could not be told apart
+  const ringColor = (used, color) => used >= FULL ? "var(--full)" : color;
+  /* the 5-hour usage at which the week would be on its pace: only a number when one window can reach it */
+  const limit5 = v => v == null ? "—" : v < 0 ? t("limit5.over") : v > 100 ? t("limit5.free") : pctH(v, 0, 5);
+  const li = (kind, color, lbl, val, ink = color) =>
     `<li><span class="${kind}" style="color:${color || "inherit"}"></span><span class="lbl">${lbl}</span>`
-    + `<b${kind === "sp" ? "" : ` style="color:${color}"`}>${val}</b></li>`;
+    + `<b${kind === "sp" ? "" : ` style="color:${ink}"`}>${val}</b></li>`;
   /* the running promotion, next to the title of the week's gauge */
   const promoPill = m => m.promo ? `<span class="pill promo" title="${t("promo.tip", { n: m.mult, end: CU.fmt.dayTime(new Date(m.promo.end)) })}">${t("promo.pill", { n: m.mult, end: CU.fmt.day(new Date(m.promo.end)) })}</span>` : "";
   const resetText = w => w.active
-    ? t("reset.in", { left: CU.fmt.left(w.left), when: CU.fmt.when(w.reset) })
+    ? t(w.used >= 100 ? "reset.full" : "reset.in", { left: CU.fmt.left(w.left), when: CU.fmt.when(w.reset) })
     : t("reset.none");
+
+  /* where the pace leads at the reset: a %, and the time it fills up when it does not fit */
+  const landing = (w, win) => {
+    const o = w.outlook;
+    if (!o || w.used >= 100) return null;
+    const at = new Date(Date.now() + o.eta);
+    const end = pctH(o.end, 0, win);
+    return o.eta == null ? end : t("legend.end.full", { end, at: win === 7 ? CU.fmt.when(at) : at.toLocaleTimeString(CU.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }) });
+  };
+  const endOf = w => w.outlook ? w.outlook.end : null;
+  const landLi = (w, win, key) => { const v = landing(w, win); return v == null ? "" : li("ring", "var(--text)", t(key), v, w.outlook.eta == null ? "var(--text)" : "var(--bad-ink)"); };
+
+  /* what the ring does not say, in a few figures; everything else is folded below them */
+  const more = (key, html, label = "more.figures") => `<details class="more" data-more="${key}"><summary>${t(label)}</summary>${html}</details>`;
+  const key = (val, lbl, cls = "") => `<div${cls ? ` class="${cls}"` : ""}><b>${val}</b><span>${lbl}</span></div>`;
+  const endKey = (w, win) => {
+    const o = w.outlook;
+    if (!o || w.used >= 100) return "";
+    if (o.eta == null) return key(pctH(o.end, 0, win), t("key.end"));
+    const at = new Date(Date.now() + o.eta);
+    return key(win === 7 ? CU.fmt.when(at) : at.toLocaleTimeString(CU.lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" }), t("key.full"), "bad");
+  };
+  const keys5 = five => `<div class="stats keys">${endKey(five, 5)}${key(pctH(five.maxRate, 1, 5) + t("unit.perhour"), t("key.max"))}${key(pctH(five.paceRate, 1, 5) + t("unit.perhour"), t("key.advice"))}</div>`;
+  /* the week in 5-hour windows: one box each, the ones left are filled */
+  const pips = m => {
+    const all = 100 / m.ratio, left = m.seven.sessionsLeft, n = Math.max(1, Math.ceil(all - 0.05));
+    if (!(all > 0) || n > 40) return "";
+    return `<div class="pips" role="img" aria-label="≈ ${num(left)} ${t("key.windows")}"><div>${Array.from({ length: n }, (_, i) => `<i style="--f:${(100 * Math.max(0, Math.min(1, left - i))).toFixed(0)}%"></i>`).join("")}</div>`
+      + `<span><b>≈ ${num(left)}</b> ${t("key.windows")}</span></div>`;
+  };
+  const keys7 = m => `<div class="stats keys">${endKey(m.seven, 7)}${key(pctH(m.seven.ratePerDay, 1, 7) + " " + t("unit.perday"), t("key.day"))}</div>${m.five.has ? pips(m) : ""}`;
 
   /* ---------------- detailed view: two cards ---------------- */
   function detail(m) {
@@ -27,19 +63,21 @@ window.CU = window.CU || {};
         <div class="card-head"><h2>${t("card.five")}</h2>${pill(CU.status(five.used, five.pace))}</div>
         ${CU.gauge({
           label: t("card.five"),
-          rings: [{ r: 118, width: 20, used: five.used, color: BLUE, limit: five.limit, time: CU.gaugeTime("five", five.reset && five.reset.getTime()),
+          rings: [{ r: 118, width: 20, used: five.used, color: ringColor(five.used, BLUE), end: endOf(five), limit: five.limit, time: CU.gaugeTime("five", five.reset && five.reset.getTime()),
                     markers: [{ v: five.pace, color: BLUE_INK }, { v: five.weekPace, color: CLAY_INK }] }],
           center: [{ dy: 10, text: big(five.used, 5), size: 56, serif: true },
-                   { dy: 36, text: t("gauge.used"), size: 13, fill: "var(--muted)" }],
+                   { dy: 36, text: t("gauge.used"), size: 15, fill: "var(--muted)" }],
           footer: resetText(five),
         })}
-        <ul class="legend">
-          ${li("dot", BLUE, t("legend.used"), pctH(five.used, 0, 5))}
+        ${keys5(five)}
+        ${more("five", `<ul class="legend">
+          ${li("dot", ringColor(five.used, BLUE), t("legend.used"), pctH(five.used, 0, 5), BLUE_INK)}
+          ${landLi(five, 5, "legend.end")}
           ${li("tri", BLUE_INK, t("legend.pace5"), pctH(five.pace, 0, 5))}
-          ${li("tri", CLAY_INK, t("legend.limit5"), pctH(five.weekPace, 0, 5))}
+          ${li("tri", CLAY_INK, t("legend.limit5"), limit5(five.weekPace))}
           ${li("sp", "", t("legend.max5"), pctH(five.maxRate, 1, 5) + t("unit.perhour"))}
           ${li("sp", "", t("legend.advice5"), pctH(five.paceRate, 1, 5) + t("unit.perhour"))}
-        </ul>
+        </ul>`)}
       </section>`;
 
     const card7 = `
@@ -47,19 +85,21 @@ window.CU = window.CU || {};
         <div class="card-head"><h2>${t("card.seven")}</h2><div class="pills">${promoPill(m)}${pill(CU.status(seven.used, seven.pace))}</div></div>
         ${CU.gauge({
           label: t("card.seven"),
-          rings: [{ r: 118, width: 20, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
+          rings: [{ r: 118, width: 20, used: seven.used, color: ringColor(seven.used, CLAY), end: endOf(seven), limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK }] }],
           center: [{ dy: 10, text: big(seven.used, 7), size: 56, serif: true },
-                   { dy: 36, text: t("gauge.used"), size: 13, fill: "var(--muted)" }],
+                   { dy: 36, text: t("gauge.used"), size: 15, fill: "var(--muted)" }],
           footer: resetText(seven),
         })}
-        <ul class="legend">
-          ${li("dot", CLAY, t("legend.used"), pctH(seven.used, 0, 7))}
+        ${keys7(m)}
+        ${more("seven", `<ul class="legend">
+          ${li("dot", ringColor(seven.used, CLAY), t("legend.used"), pctH(seven.used, 0, 7), CLAY_INK)}
+          ${landLi(seven, 7, "legend.end")}
           ${li("tri", CLAY_INK, t(m.workHours ? "legend.pace7.work" : "legend.pace7"), pctH(seven.pace, 0, 7))}
           ${li("sp", "", t("legend.perday"), pctH(seven.ratePerDay, 1, 7) + " " + t("unit.perday"))}
           ${five.has ? li("sp", "", t("legend.sessions"), "≈ " + num(seven.sessionsLeft)) : ""}
           ${li("sp", "", t("legend.today"), pctH(seven.todayLeft, 1, 7))}
           ${li("sp", "", t("legend.remaining"), pctH(seven.remaining, 0, 7))}
-        </ul>
+        </ul>`)}
       </section>`;
 
     return `<div class="grid">${five.has ? card5 : ""}${card7}</div><p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>`;
@@ -71,8 +111,8 @@ window.CU = window.CU || {};
     const svg = CU.gauge({
       label: t(five.has ? "gauge.aria.compact" : "card.seven"),
       rings: [
-        { r: 126, width: 16, used: seven.used, color: CLAY, limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK, side: "out" }] },
-        five.has && { r: 92, width: 16, used: five.used, color: BLUE, limit: five.limit,
+        { r: 126, width: 16, used: seven.used, color: CLAY, end: endOf(seven), limit: seven.limit, time: CU.gaugeTime("seven", seven.reset && seven.reset.getTime()), markers: [{ v: seven.pace, color: CLAY_INK, side: "out" }] },
+        five.has && { r: 92, width: 16, used: five.used, color: BLUE, end: endOf(five), limit: five.limit,
           time: Object.assign({ side: "in" }, CU.gaugeTime("five", five.reset && five.reset.getTime(), false)),
           markers: [{ v: five.pace, color: BLUE_INK, side: "in" }, { v: five.weekPace, color: CLAY_INK, side: "out" }] },
       ].filter(Boolean),
@@ -95,8 +135,9 @@ window.CU = window.CU || {};
           <div><span class="dot" style="color:${CLAY}"></span>${t("compact.seven")}: ${resetText(seven)}</div>
         </div>
         <ul class="legend">
-          ${five.has ? li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5)) + li("tri", CLAY_INK, t("compact.legend.limit5"), pctH(five.weekPace, 0, 5)) : ""}
+          ${five.has ? li("tri", BLUE_INK, t("compact.legend.pace5"), pctH(five.pace, 0, 5)) + li("tri", CLAY_INK, t("compact.legend.limit5"), limit5(five.weekPace)) : ""}
           ${li("tri", CLAY_INK, t("compact.legend.pace7"), pctH(seven.pace, 0, 7))}
+          ${five.has ? landLi(five, 5, "compact.legend.end5") : ""}${landLi(seven, 7, "compact.legend.end7")}
         </ul>
         <p class="note gauges-note" data-note="gauges">${t("gauges.note")}${m.workHours ? " " + t("gauges.work") : ""}</p>
         <div class="stats">
@@ -116,7 +157,7 @@ window.CU = window.CU || {};
       const tip = `${label} · ${pct(w.used, 0, win)}${w.pace != null ? " · " + t("strip.pace", { n: pct(w.pace, 0, win) }) : ""}`;
       return `<div class="srow" title="${tip}">
           ${lvl >= 2 ? `<span class="slabel">${label}</span>` : ""}
-          <span class="sbar"><span class="sfill" style="width:${Math.min(100, w.used).toFixed(1)}%;background:${color}"></span>${pace}</span>
+          <span class="sbar"><span class="sfill" style="width:${Math.min(100, w.used).toFixed(1)}%;background:${ringColor(w.used, color)}"></span>${pace}</span>
           ${lvl >= 2 ? `<b style="color:${ink}">${pctH(w.used, 0, win)}</b>` : ""}
           ${lvl >= 3 ? `<span class="sreset">${resetText(w)}</span>` : ""}
         </div>`;
@@ -160,10 +201,14 @@ window.CU = window.CU || {};
     const rows = m.breakdown.filter(r => r.share > 0).sort((a, b) => b.share - a.share);
     if (!rows.length) return "";
     const max = Math.max(...rows.map(r => r.share));
-    const count = rows.length === 1 ? t("breakdown.count.one") : t("breakdown.count", { n: rows.length });
+    // Folded: one bar for the whole week, three products then "Others" in grey (more colours could not be told apart).
+    const rest = rows.slice(3), parts = rows.slice(0, 3).map((r, i) => ({ name: r.name, share: r.share, color: [CLAY, BLUE, "var(--sage)"][i] }));
+    if (rest.length) parts.push({ name: t("breakdown.others"), share: rest.reduce((a, r) => a + r.share, 0), color: "var(--muted)" });
+    const whole = `<div class="whole"><div class="share">${parts.map(p => `<span style="flex-grow:${p.share};background:${p.color}" title="${esc(p.name)} · ${pct(p.share)}"></span>`).join("")}</div>`
+      + `<div class="chips">${parts.map(p => `<span><i class="dot" style="color:${p.color}"></i>${esc(p.name)} <b>${pct(p.share)}</b></span>`).join("")}</div></div>`;
     return `
       <details class="card breakdown"${open ? " open" : ""}>
-        <summary><h2>${t("breakdown.title")}</h2><span class="hint">${count}</span><button type="button" class="qbtn" data-note-for="breakdown" aria-label="${t("notes.one")}" title="${t("notes.one")}">?</button></summary>
+        <summary><h2>${t("breakdown.title")}</h2><button type="button" class="qbtn" data-note-for="breakdown" aria-label="${t("notes.one")}" title="${t("notes.one")}">?</button>${whole}</summary>
         <ul class="bars">
           ${rows.map(r => `
             <li>
@@ -235,10 +280,12 @@ window.CU = window.CU || {};
     const hourly = hasCharts && on("hourly") ? open(CU.charts(m, ["hourly"], lv)) : "";
     const ratio = hasCharts && on("ratio") ? open(CU.charts(m, ["ratio"], lv)) : "";
     const breakdown = on("breakdown") ? CU.breakdown(m, opts.breakdownOpen) : "", two = opts.cols === 2 && lv >= 6;
+    const tokens = hasCharts && on("tokens") ? open(CU.charts(m, ["tokens"], lv)) : "", api = hasCharts && on("api") ? open(CU.charts(m, ["api"], lv)) : "";
+    const none = hasCharts && ["hourly", "ratio", "tokens", "api"].some(on) && !(hourly || ratio || tokens || api)
+      ? `<div class="card empty">${t("empty.charts")}</div>` : "";
     return `<div class="dash"><div class="col col-gauges">${gauges}${two ? hourly : ""}${breakdown}</div>`
-      + `<div class="col col-charts">${two ? "" : hourly}${ratio}</div>`
-      + `<div class="col col-tokens">${hasCharts && on("tokens") ? open(CU.charts(m, ["tokens"], lv)) : ""}`
-      + `${hasCharts && on("api") ? open(CU.charts(m, ["api"], lv)) : ""}</div></div>`;
+      + `<div class="col col-charts">${two ? "" : hourly}${ratio}${none}</div>`
+      + `<div class="col col-tokens">${tokens}${api}</div></div>`;
   };
   /* automatic level: the widest one whose minimum width (px of content) is reached */
   CU.LEVEL_WIDTHS = [[0, 1], [200, 2], [280, 3], [360, 4], [480, 5], [760, 6]];

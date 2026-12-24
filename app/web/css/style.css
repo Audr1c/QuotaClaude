@@ -1,10 +1,10 @@
 /* Palette inspired by the Claude app: cream / ink, orange "clay", blue as accent. */
 :root {
-  --bg: #F0EEE6; --card: #FAF9F5; --text: #141413; --muted: #6F6D66;
+  --bg: #F0EEE6; --card: #FAF9F5; --text: #141413; --muted: #62605A;
   --track: #E3E0D5; --line: #DEDACF; --tick: #B9B5A9; --hover: #ECE9DF;
-  --clay: #D97757; --clay-ink: #B5532F;
-  --blue: #5A8DC2; --blue-ink: #3F73A8;   /* blue darkened for 3:1 on the light card */ --violet: #8B6FB0;
-  --sage: #6B7F52; --ok: #6B8F4E; --bad: #C2453B;
+  --clay: #D97757; --clay-ink: #A84A28;
+  --blue: #5A8DC2; --blue-ink: #386A9C;   /* blue darkened for 3:1 on the light card */ --violet: #7A5E9F;
+  --sage: #5B6E43; --ok: #6B8F4E; --bad: #C2453B; --bad-ink: color-mix(in srgb, var(--bad) 88%, #000);
   --serif: "Tiempos Text", Georgia, "Times New Roman", serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --sl: 36%;   /* lightness of the red-to-green score text: dark enough on the light card */
@@ -13,20 +13,27 @@
   :root:not([data-theme="light"]) {
     --bg: #262624; --card: #30302E; --text: #F0EEE6; --muted: #A6A39A;
     --track: #44433F; --line: #3D3C38; --tick: #66645E; --hover: #3A3936;
-    --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6; --sl: 62%;
+    --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --bad-ink: var(--bad); --violet: #B49AD6; --sl: 62%;
   }
 }
 :root[data-theme="dark"] {
   --bg: #262624; --card: #30302E; --text: #F0EEE6; --muted: #A6A39A;
   --track: #44433F; --line: #3D3C38; --tick: #66645E; --hover: #3A3936;
-  --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --violet: #B49AD6; --sl: 62%;
+  --blue: #6A9BCC; --clay-ink: #E8957A; --blue-ink: #8DB6DE; --sage: #9DB383; --ok: #8FB574; --bad: #E4766A; --bad-ink: var(--bad); --violet: #B49AD6; --sl: 62%;
 }
+
+/* a ring or bar from 85 %: its own red, because the dark --bad is too close to the clay of the week */
+:root { --full: #C2453B; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --full: #D23F45; } }
+:root[data-theme="dark"] { --full: #D23F45; }
 
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.45 var(--sans);
 }
+::selection { background: var(--clay); color: #141413; }
+:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 .wrap { max-width: 1680px; margin: 0 auto; padding: 12px 12px 32px; }
 
 /* ---------- adaptive layout (UI-2) ----------
@@ -142,6 +149,7 @@ sup.win { font-size: 0.62em; line-height: 0; color: var(--muted); font-weight: 4
 .btn svg { width: 15px; height: 15px; color: var(--clay); }
 .btn.busy svg { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.busy svg { animation: none; opacity: .5; } .knob, .knob::after, summary::before { transition: none !important; } }
 
 /* ---------- cards ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
@@ -158,6 +166,27 @@ h2 { font-family: var(--serif); font-weight: 400; font-size: 19px; margin: 0; }
 .x2 { font-size: 11px; font-weight: 600; color: var(--violet); }
 .promo-line { margin: 6px 0 0; font-size: 13px; color: var(--violet); }
 
+/* a few figures under a ring, the rest folded */
+.stats.keys { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); margin-top: 6px; }
+.stats.keys b { font-size: 18px; white-space: nowrap; }
+.stats.keys .bad b { color: var(--bad-ink); }
+.pips { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.pips > div { display: flex; gap: 4px; margin-bottom: 6px; }
+.pips i { flex: 1; max-width: 48px; height: 14px; border-radius: 3px; background: linear-gradient(90deg, var(--clay) var(--f), var(--track) var(--f)); }
+.pips b { color: var(--text); font-weight: 600; }
+.more { margin-top: 12px; }
+.more > summary { cursor: pointer; width: fit-content; padding: 4px 0; color: var(--muted); font-size: 13px; }
+.more > summary:hover { color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.chips span { display: inline-flex; align-items: center; gap: 6px; }
+.chips b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.share { gap: 2px; }
+.breakdown summary { flex-wrap: wrap; }
+.breakdown summary .qbtn { margin-left: auto; }
+.whole { flex-basis: 100%; }
+.whole .share { margin: 4px 0 0; }
+.breakdown[open] .whole { display: none; }
+
 svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 
 .legend { list-style: none; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 7px; }
@@ -167,10 +196,21 @@ svg.gauge { width: 100%; max-width: 330px; display: block; margin: 4px auto 0; }
 .tri { flex: none; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid currentColor; }
 .dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: currentColor; }
 .sp { flex: none; width: 10px; }
+.ring { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; }
+
+/* The projection draws itself once, when the page opens (body.intro, see app.js): it runs from the usage to where the pace
+   leads. The page is rebuilt every minute, so it must not replay. The figures never move. */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.reveal { stroke-dasharray: 1 1; }
+.intro .reveal { animation: reveal .5s var(--ease-out) both; }
+.intro .land { animation: land .2s ease .3s both; }
+@keyframes reveal { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes land { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .intro .reveal { animation: none; } .intro .proj { animation: land .2s ease both; } .intro .land { animation-delay: 0s; } }
 
 /* ---------- compactness level (UI-5) ---------- */
 .density { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.density input[type="range"] { width: 96px; accent-color: var(--clay); }
+.density input[type="range"] { width: 96px; height: 24px; accent-color: var(--clay); }
 .density label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .density output { min-width: 30px; font-variant-numeric: tabular-nums; color: var(--text); }
 .density .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
@@ -226,11 +266,12 @@ body[data-level="1"] .tools, body[data-level="2"] .tools, body[data-level="3"] .
 .breakdown .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
 .bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; }
 .bars li { display: grid; grid-template-columns: 90px 1fr 44px; align-items: center; gap: 4px 10px; font-size: 13px; }
-.bars .bar { height: 18px; border-radius: 5px; background: var(--track); overflow: hidden; }
+/* bars are relative to the biggest product: no track behind, it would read as "100 %" */
+.bars .bar { height: 18px; border-radius: 5px; overflow: hidden; }
 .bars .fill { display: flex; height: 100%; border-radius: 5px; overflow: hidden; }
 .bars .day {
   flex: 1 1 0; min-width: 0; height: 100%; background: var(--clay); overflow: hidden; white-space: nowrap; text-align: center;
-  font: 400 10.5px/18px ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; letter-spacing: .02em; color: rgba(255, 255, 255, .78);
+  font: 400 10.5px/18px ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; letter-spacing: .02em; color: #141413;
 }
 .bars .day + .day { box-shadow: inset 2px 0 0 var(--card); padding-left: 2px; }
 .bars b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -297,10 +338,10 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 
 /* ---------- history charts ---------- */
 .chart { margin-top: 16px; padding-top: 14px; padding-bottom: 14px; }
-.chart summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-.chart summary::-webkit-details-marker { display: none; }
-.chart summary::before { content: "›"; color: var(--muted); transition: transform .15s; }
-.chart[open] summary::before { transform: rotate(90deg); }
+.chart > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.chart > summary::-webkit-details-marker { display: none; }
+.chart > summary::before { content: "›"; color: var(--muted); transition: transform .15s; }
+.chart[open] > summary::before { transform: rotate(90deg); }
 .chart h2 { font-size: 16px; }
 .chart .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
 .chart svg { display: block; width: 100%; height: auto; margin-top: 12px; }
@@ -336,7 +377,7 @@ dialog.how::backdrop { background: rgba(20, 20, 19, .35); }
 .eqs.tokens.types td:nth-child(n+2) { text-align: right; }
 .chart svg.mini:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
 /* small screens: the charts are scaled down with their viewBox, so their axis labels need bigger units */
-@media (max-width: 600px) { .chart svg.plot .ax { font-size: 17px; } }
+@media (max-width: 600px) { .chart svg.plot .ax, .chart svg.days .ax { font-size: 17px; } }
 
 /* ---------- theme panel (THM-1) ---------- */
 .trows { display: grid; gap: 8px; margin-top: 10px; }

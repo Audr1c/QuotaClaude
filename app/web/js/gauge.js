@@ -1,6 +1,7 @@
 /* gauge.js: SVG drawing of the gauges (270 degree arc, from bottom-left to bottom-right).
    CU.gauge({ rings, center, footer, label }) -> SVG string.
      rings  : [{ r, width, used, color, limit (optional: green up to it, red beyond), markers: [{ v, color, side: "out" | "in" }],
+                end (optional): % used at the reset if the pace stays the same, drawn as a dotted arc from `used`,
                 time (optional): { side: "out" | "in", marks: [{ v, len: 1 | 2 | 3 }], labels: [{ v, text }] } }]
               (the first one is the outermost). Time marks sit outside the outer ring (or inside an inner ring), the
               % graduations (every 10 %) inside the outer ring, so the two scales never mix.
@@ -13,12 +14,13 @@ window.CU = window.CU || {};
   const clamp = v => Math.min(100, Math.max(0, v));
   const f = n => n.toFixed(2);
 
-  function pt(v, r) {
-    const a = (START + SWEEP * clamp(v) / 100) * Math.PI / 180;
+  function at(v, r) {                                     // not clamped: the projection goes past 100 %
+    const a = (START + SWEEP * v / 100) * Math.PI / 180;
     return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
   }
+  const pt = (v, r) => at(clamp(v), r);
   function arc(v0, v1, r) {
-    const [x0, y0] = pt(v0, r), [x1, y1] = pt(v1, r);
+    const [x0, y0] = at(v0, r), [x1, y1] = at(v1, r);
     const large = SWEEP * (v1 - v0) / 100 > 180 ? 1 : 0;
     return `M${f(x0)} ${f(y0)} A${r} ${r} 0 ${large} 1 ${f(x1)} ${f(y1)}`;
   }
@@ -45,18 +47,18 @@ window.CU = window.CU || {};
       if (m.v < 0 || m.v > 100) continue;
       s += line(pt(m.v, edge), pt(m.v, edge + dir * (2 + 3 * m.len)), m.len === 3 ? "var(--muted)" : "var(--tick)", m.len === 3 ? 1.6 : 1);
     }
-    const lr = edge + dir * 19;
+    const lr = edge + dir * 21;
     for (const l of tm.labels || []) {
       if (l.v < 0 || l.v > 100) continue;
       const [x, y] = pt(l.v, lr);
-      s += `<text x="${f(x)}" y="${f(y + 3.5)}" text-anchor="middle" font-size="11" fill="var(--muted)" class="tlabel">${l.text}</text>`;
+      s += `<text x="${f(x)}" y="${f(y + 3.5)}" text-anchor="middle" font-size="14" fill="var(--muted)" class="tlabel">${l.text}</text>`;
     }
     return s;
   }
 
   // Marker: a tick across the ring + a triangle outside (out) or inside (in) pointing at the ring.
   function marker(m, ring) {
-    if (m.v == null || !isFinite(m.v) || m.v > 100) return "";
+    if (m.v == null || !isFinite(m.v) || m.v > 100 || m.v < 0) return "";
     const v = clamp(m.v), half = ring.width / 2;
     const ang = (START + SWEEP * v / 100) * Math.PI / 180, px = -Math.sin(ang), py = Math.cos(ang);
     const [a, b] = [pt(v, ring.r - half - 4), pt(v, ring.r + half + 4)];
@@ -83,6 +85,27 @@ window.CU = window.CU || {};
     else if (L > 0) s += `<path d="${arc(0, L, ring.r)}" fill="none" stroke="var(--ok)" stroke-width="${ring.width + 2}"/>`
       + `<circle cx="${f(x0)}" cy="${f(y0)}" r="${ring.width / 2 + 1}" fill="var(--ok)"/>`;
     return s + `</g>`;
+  }
+
+  /* The projection: dots along the middle of the ring from the usage to where it lands at the reset, then an open circle.
+     Past 100 % a red line marks where the window is full, and red dots go on into the opening of the ring, on the same
+     scale; beyond MAX_END there is no room left before the start of the ring: an arrowhead says "and further". */
+  const MAX_END = 126;
+  function projection(ring) {
+    if (ring.end == null || !isFinite(ring.end) || ring.used >= 100) return "";
+    const w = ring.width, r = ring.r, gap = 100 * (w / 2 + 4) / (SWEEP * Math.PI / 180 * r);      // clear of the round end of the usage arc
+    const from = ring.used + (ring.used > 0.3 ? gap : 0), over = ring.end >= 100, to = Math.min(ring.end, MAX_END);
+    if (to - from < gap / 2 && !over) return "";
+    const id = "pj" + (++uid), stop = to - gap * 0.75, near = gap * 0.6;                           // near: clear of the red line
+    const dots = (a, b, color) => b > a ? `<path d="${arc(a, b, r)}" fill="none" stroke="${color}" stroke-width="${f(w * 0.24)}" stroke-linecap="round" stroke-dasharray="0.1 ${f(w * 0.48)}"/>` : "";
+    const reveal = `<mask id="${id}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="360" height="340"><path class="reveal" pathLength="1" d="${arc(Math.min(from, to - 0.1), to, r)}" fill="none" stroke="#fff" stroke-width="${w + 4}"/></mask>`;
+    const body = over ? dots(from, 100 - near, "var(--text)") + dots(Math.max(from, 100 + near), stop, "var(--bad)") : dots(from, stop, "var(--text)");
+    const [x, y] = at(to, r), deg = START + SWEEP * to / 100 + 90, c = over ? "var(--bad)" : "var(--text)";
+    const land = to - Math.max(from, over ? 100 + near : 0) < 0 ? ""                               // lands on the line itself: the line is enough
+      : ring.end > MAX_END ? `<path d="M-4 -6L4 0L-4 6" transform="translate(${f(x)} ${f(y)}) rotate(${f(deg)})" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(w * 0.34)}" fill="var(--card)" stroke="${c}" stroke-width="2.4"/>`;
+    return reveal + `<g class="proj" mask="url(#${id})">${body}</g>`
+      + (over ? line(at(100, r - w / 2 - 5), at(100, r + w / 2 + 5), "var(--bad)", 5) : "") + `<g class="land">${land}</g>`;
   }
 
   /* time graduations of a window [end - length, end] (ms). 5 hours: a mark every 15 min, hours labelled 1 h..5 h.
@@ -112,7 +135,7 @@ window.CU = window.CU || {};
 
   CU.gauge = function ({ rings, center = [], footer = "", label = "" }) {
     const outer = rings[0];
-    let s = `<svg class="gauge" viewBox="-16 -16 352 316" role="img" aria-label="${label}">`;
+    let s = `<svg class="gauge" viewBox="-14 -16 348 322" role="img" aria-label="${label}">`;
     s += ticks(outer.r - outer.width / 2 - 3);
     for (const ring of rings) s += timeTicks(ring);
     for (const ring of rings) {
@@ -121,12 +144,13 @@ window.CU = window.CU || {};
       if (ring.used > 0.3)
         s += `<path d="${arc(0, clamp(ring.used), ring.r)}" fill="none" stroke="${ring.color}" stroke-width="${ring.width}" stroke-linecap="round"/>`;
     }
+    for (const ring of rings) s += projection(ring);
     for (const ring of rings) for (const m of ring.markers || []) s += marker(m, ring);
     for (const t of center) {
       s += `<text x="${CX}" y="${CY + t.dy}" text-anchor="middle" font-size="${t.size}" fill="${t.fill || "var(--text)"}"`
         + `${t.serif ? ' font-family="var(--serif)"' : ""}${t.spacing ? ` letter-spacing="${t.spacing}"` : ""}>${t.text}</text>`;
     }
-    if (footer) s += `<text x="${CX}" y="${CY + 122}" text-anchor="middle" font-size="13" fill="var(--text)">${footer}</text>`;
+    if (footer) s += `<text x="${CX}" y="${CY + 140}" text-anchor="middle" font-size="16" fill="var(--text)">${footer}</text>`;
     return s + `</svg>`;
   };
 })(window.CU);

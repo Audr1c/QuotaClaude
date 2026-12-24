@@ -24,7 +24,7 @@ window.CU = window.CU || {};
     return y(a) !== y(b) || y(a) !== now || y(b) !== now; };
   const niceStep = max => { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
     return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
-  const k = v => v == null ? "—" : v >= 1e6 ? CU.fmt.num(v / 1e6, 1) + " M" : v >= 1e3 ? CU.fmt.num(v / 1e3, v >= 1e5 ? 0 : 1) + " k" : String(v);
+  const k = v => v == null ? "—" : v >= 1e9 ? CU.fmt.num(v / 1e9, 1) + (CU.lang === "fr" ? " Md" : " B") : v >= 1e6 ? CU.fmt.num(v / 1e6, 1) + " M" : v >= 1e3 ? CU.fmt.num(v / 1e3, v >= 1e5 ? 0 : 1) + " k" : String(v);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* ---------- range state (per chart): span in ms (0 = everything), end in ms (null = follows the present) ---------- */
@@ -171,6 +171,25 @@ window.CU = window.CU || {};
     return `<td class="score" style="--h:${Math.round(s.score * 120)}" title="${tip}">${CU.fmt.pct(100 * s.score, 0)}</td>`;
   }
 
+  /* folded tables; app.js remembers which ones are open */
+  const more = (key, html, label) => `<details class="more" data-more="${key}"><summary>${t(label)}</summary>${html}</details>`;
+  const chips = parts => `<div class="chips">${parts.map(p => `<span><i class="dot" style="color:${p.color}"></i>${p.name} <b>${p.value}</b></span>`).join("")}</div>`;
+  /* one column per day, stacked: days = [{ day, tip, parts: [{ v, color, tip }] }], oldest first; the total on top when there is room */
+  function dayColumns(days, fmt, label) {
+    const H_ = 170, top = 20, base = H_ - 24, step = W / days.length, w = Math.min(34, step * 0.7);
+    const tot = d => sum(d.parts, p => p.v), max = Math.max(...days.map(tot), 1e-9), every = Math.ceil(days.length / 14);
+    const body = days.map((d, i) => {
+      const x = (i + 0.5) * step, all = tot(d), shown = d.parts.filter(p => p.v > 0);
+      let y = base;
+      const cols = shown.map((p, j) => { const h = Math.max(1, (p.v / max) * (base - top)); y -= h;
+        return `<rect x="${f(x - w / 2)}" y="${f(y + (j < shown.length - 1 ? 1.5 : 0))}" width="${f(w)}" height="${f(Math.max(h - (j < shown.length - 1 ? 1.5 : 0), 0.8))}" rx="2" fill="${p.color}"><title>${dm(Date.parse(d.day + "T12:00:00Z"))} · ${p.tip}</title></rect>`; }).join("");
+      const show = (days.length - 1 - i) % every === 0;
+      return cols + (all > 0 && step > 40 ? `<text x="${f(x)}" y="${f(y - 5)}" text-anchor="middle" class="ax">${fmt(all)}</text>` : "")
+        + (show ? `<text x="${f(x)}" y="${H_ - 8}" text-anchor="middle" class="ax">${dm(Date.parse(d.day + "T12:00:00Z"))}</text>` : "");
+    }).join("");
+    return `<svg class="days" viewBox="0 0 ${W} ${H_}" role="img" aria-label="${label}"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)"/>${body}</svg>`;
+  }
+
   function tokensPlot(m, a, b, span, lvl = 6) {
     const cut = span ? new Date(Date.now() - (span / DAY - 1) * DAY).toISOString().slice(0, 10) : "";
     const days = m.tokens.days.filter(d => d.day >= cut).reverse();
@@ -199,15 +218,19 @@ window.CU = window.CU || {};
           <div><b>${saving == null ? "—" : "−" + CU.fmt.pct(saving, 0)}</b><span>${t("chart.tokens.s.saving")}</span></div>
         </div>`;
     if (lvl < 6) return { svg: statsHtml };
-    const tables = `
+    const plot = dayColumns([...days].reverse().map(d => ({ day: d.day, parts: tokenTypes(d).map(x => ({ v: x.cost, color: x.color, tip: `${t("chart.tokens.t." + x.id)} · ${k(x.n)}` })) })), k, t("chart.tokens.costday"));
+    const visual = `
         <h3 class="sub">${t("chart.tokens.h.tokens")}</h3>${stack(types, "n", all, t("chart.tokens.oftokens"))}
         <h3 class="sub">${t("chart.tokens.h.cost")}</h3>${stack(types, "cost", cost, t("chart.tokens.ofcost"))}
+        ${chips(types.map(x => ({ name: t("chart.tokens.t." + x.id), color: x.color, value: pc(x.cost, cost) })))}
+        <h3 class="sub">${t("chart.tokens.costday")}</h3>${plot}`;
+    const tables = `
         <table class="eqs tokens types"><tr><th></th><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.pctt")}</td><td>${t("chart.tokens.c.price")}</td><td>${t("chart.tokens.c.pctc")}</td></tr>${rows}</table>
         <p class="note" data-note="tokens">${t("chart.tokens.hitnote")}</p>`;
-    return { svg: statsHtml + tables + `
+    return { svg: statsHtml + visual + more("tokens", tables + `
         <h3 class="sub">${t("chart.tokens.byday")}</h3>
         <div class="hscroll"><table class="eqs tokens"><tr><th></th><td></td><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.tokens.c.cache")}</td><td>${t("chart.tokens.c.cost")}</td><td>${t("chart.tokens.c.week")}</td><td>${t("chart.tokens.c.chat")}</td><td>${t("chart.tokens.c.eff")}</td><td>${t("chart.tokens.c.score")}</td></tr>${drows}</table></div>
-        <p class="note" data-note="tokens">${t("chart.tokens.effnote", { ref: sc ? k(sc.ref) : "—" })}</p>` };
+        <p class="note" data-note="tokens">${t("chart.tokens.effnote", { ref: sc ? k(sc.ref) : "—" })}</p>`, "more.tables") };
   }
 
   /* ---------- 4. API cost of the tokens, and the dollars one point of the week is worth (apicost.js) ---------- */
@@ -259,8 +282,8 @@ window.CU = window.CU || {};
     const statsHtml = `
         <div class="stats">
           <div><b>${usdD(c.total)}</b><span>${t("chart.api.s.total")}</span></div>
-          <div><b>${main ? usdD(main.usd) : "—"}</b><span>${t("chart.api.s.rate", { model: R.opus ? "Opus" : "Sonnet" })}${main ? `<br><small class="ci">95 % : ${usdD(main.lo)} – ${usdD(main.hi)}</small>` : ""}</span></div>
-          <div><b>${main ? usdD(main.usd * left7) : "—"}</b><span>${t("chart.api.s.left")}${main ? `<br><small class="ci">${usdD(main.lo * left7)} – ${usdD(main.hi * left7)}</small>` : ""}</span></div>
+          <div><b>${main ? usdD(main.usd) : "—"}</b><span>${t("chart.api.s.rate", { model: R.opus ? "Opus" : "Sonnet" })}</span></div>
+          <div><b>${main ? usdD(main.usd * left7) : "—"}</b><span>${t("chart.api.s.left")}</span></div>
         </div>`;
     if (lvl < 6) return { svg: statsHtml, total: c.total };
     const models = Object.entries(c.byModel).sort((a, b) => b[1].usd - a[1].usd);
@@ -272,16 +295,18 @@ window.CU = window.CU || {};
     const left = fams.map(([fam, r]) => `<tr><th><span class="dot" style="color:${FAM_COLOR[fam]}"></span>${FNAME[fam]}${r && r.days < 3 ? " ⚠" : ""}</th>`
       + (r ? `${has5 ? `<td>${range(r, left5)}</td><td>${range(r, m.ratio)}</td>` : ""}<td>${range(r, left7)}</td><td>${range(r, 100)}</td>`
         : `<td colspan="${has5 ? 4 : 2}" class="none">${t("chart.api.why." + R.why[fam])}</td>`) + `</tr>`).join("");
-    return { total: c.total, svg: statsHtml + `
-        <h3 class="sub">${t("chart.api.h.models")}</h3>${bars}
-        <div class="hscroll"><table class="eqs tokens types"><tr><th></th><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.api.c.output")}</td><td>${t("chart.api.c.usd")}</td><td>${t("chart.tokens.c.pctc")}</td></tr>${mrows}</table></div>
-        ${measured.length ? `<h3 class="sub">${t("chart.api.h.rate")}</h3>
+    const rateHtml = `<h3 class="sub">${t("chart.api.h.rate")}</h3>
         ${errorBars(fams.map(([fam, r]) => ({ label: FNAME[fam], color: FAM_COLOR[fam], rate: r, why: R.why[fam] })), 1, t("chart.api.perPt"))}
         ${m.promo ? `<p class="promo-line">${t("promo.api", { n: m.mult, end: CU.fmt.dayTime(new Date(m.promo.end)) })}</p>` : ""}
-        <p class="note" data-note="api">${t("chart.api.ratenote", { n: R.kept, all: R.days })}</p>
+        <p class="note" data-note="api">${t("chart.api.ratenote", { n: R.kept, all: R.days })}</p>`;
+    return { total: c.total, svg: statsHtml + `
+        <h3 class="sub">${t("chart.api.h.models")}</h3>${bars}
+        ${chips(models.filter(([, x]) => x.usd > 0).map(([id, x]) => ({ name: modelName(id), color: FAM_COLOR[CU.api.family(id)], value: usdD(x.usd) })))}
+        ${measured.length ? rateHtml : `<p class="note">${t("chart.api.norate")}</p>`}
+        ${more("api", `<div class="hscroll"><table class="eqs tokens types"><tr><th></th><td>${t("chart.tokens.c.tokens")}</td><td>${t("chart.api.c.output")}</td><td>${t("chart.api.c.usd")}</td><td>${t("chart.tokens.c.pctc")}</td></tr>${mrows}</table></div>
+        ${measured.length ? `
         <h3 class="sub">${t("chart.api.h.left")}</h3>
-        <div class="hscroll"><table class="eqs tokens"><tr><th></th>${has5 ? `<td>${t("chart.api.c.left5")}</td><td>${t("chart.api.c.full5")}</td>` : ""}<td>${t("chart.api.c.left7")}</td><td>${t("chart.api.c.full7")}</td></tr>${left}</table></div>`
-        : `<p class="note">${t("chart.api.norate")}</p>`}` };
+        <div class="hscroll"><table class="eqs tokens"><tr><th></th>${has5 ? `<td>${t("chart.api.c.left5")}</td><td>${t("chart.api.c.full5")}</td>` : ""}<td>${t("chart.api.c.left7")}</td><td>${t("chart.api.c.full7")}</td></tr>${left}</table></div>` : ""}`, "more.tables")}` };
   }
 
   /* ---------- the chart definitions ---------- */
