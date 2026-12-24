@@ -75,6 +75,7 @@ window.CU = window.CU || {};
       if (colors[k]) { st.setProperty(VARS[k], colors[k]); if (INK[k]) st.setProperty(INK[k], shade(colors[k], m)); }
       else { st.removeProperty(VARS[k]); if (INK[k]) st.removeProperty(INK[k]); }
     }
+    if (colors.bad) st.setProperty("--full", colors.bad); else st.removeProperty("--full");
     const font = FONTS[current.font];
     if (font) { st.setProperty("--sans", font.sans); st.setProperty("--serif", font.serif); }
     else { st.removeProperty("--sans"); st.removeProperty("--serif"); }
