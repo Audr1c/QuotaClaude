@@ -7,7 +7,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-MARKER="# claude-usage-tracker"
+MARKER="# claude-usage"
+# Our crontab lines end with the marker, or with the one used up to 1.5.0 (the old product name).
+CRON_OURS='# claude-usage(-tracker)?$'
 UNIT_DIR="$HOME/.config/systemd/user"
 
 err() { echo "ERROR: $*" >&2; exit 1; }
@@ -40,19 +42,22 @@ remove_systemd_server() {
     systemctl --user disable --now claude-usage-server.service >/dev/null 2>&1 || true
     rm -f "$UNIT_DIR/claude-usage-server.service"
 }
-# The fixed-interval timer of older versions: the poller replaces it.
-remove_systemd_timer() {
-    systemctl --user disable --now claude-usage-tracker.timer >/dev/null 2>&1 || true
-    rm -f "$UNIT_DIR/claude-usage-tracker.timer"
+# Units installed under the old name (up to 1.5.0): the poller service, and the fixed-interval timer before it.
+remove_legacy_units() {
+    local unit
+    for unit in claude-usage-tracker.timer claude-usage-tracker.service; do
+        systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
+        rm -f "$UNIT_DIR/$unit"
+    done
 }
 
 # Removes our crontab lines, only if there are any (errors ignored).
 remove_cron_lines() {
     command -v crontab >/dev/null 2>&1 || return 0
-    if crontab -l 2>/dev/null | grep -F "$MARKER" >/dev/null; then
+    if crontab -l 2>/dev/null | grep -E "$CRON_OURS" >/dev/null; then
         local tmp
         tmp="$(mktemp)"
-        crontab -l 2>/dev/null | grep -vF "$MARKER" > "$tmp" || true
+        crontab -l 2>/dev/null | grep -vE "$CRON_OURS" > "$tmp" || true
         crontab "$tmp"
         rm -f "$tmp"
     fi
@@ -64,13 +69,13 @@ if systemctl --user show-environment >/dev/null 2>&1; then
     U_ROOT="$(esc "$ROOT")"
     U_PY="$(esc "$PY")"
 
-    remove_systemd_timer
+    remove_legacy_units
     if [ "$WITH_SERVER" -eq 0 ]; then
         remove_systemd_server
     fi
 
     # Long-running poller (it picks its own timing: 30 s to 10 min).
-    cat > "$UNIT_DIR/claude-usage-tracker.service" <<EOF
+    cat > "$UNIT_DIR/claude-usage.service" <<EOF
 [Unit]
 Description=Claude usage readings (adaptive poller)
 
@@ -102,8 +107,8 @@ EOF
     fi
 
     systemctl --user daemon-reload
-    systemctl --user enable claude-usage-tracker.service
-    systemctl --user restart claude-usage-tracker.service
+    systemctl --user enable claude-usage.service
+    systemctl --user restart claude-usage.service
     if [ "$WITH_SERVER" -eq 1 ]; then
         systemctl --user enable --now claude-usage-server.service
     fi
@@ -111,13 +116,13 @@ EOF
     # Drop crontab lines left by an earlier cron-based install, so readings are not doubled.
     remove_cron_lines
 
-    echo "Poller installed: systemd service claude-usage-tracker.service (started now)."
+    echo "Poller installed: systemd service claude-usage.service (started now)."
     if [ "$WITH_SERVER" -eq 1 ]; then
         echo "Server installed: claude-usage-server.service, starts with the user session."
     else
         echo "Widget server not installed (or removed)."
     fi
-    echo "Verify: systemctl --user status claude-usage-tracker.service"
+    echo "Verify: systemctl --user status claude-usage.service"
     echo "Keep it running without an open login session: loginctl enable-linger ${USER:-$(id -un)}"
 else
     echo "systemd (user) unavailable: using crontab."
@@ -125,15 +130,15 @@ else
 
     # Drop a systemd install from an earlier run, so readings are not doubled.
     if [ -d "$UNIT_DIR" ] && command -v systemctl >/dev/null 2>&1; then
-        systemctl --user disable --now claude-usage-tracker.service >/dev/null 2>&1 || true
+        systemctl --user disable --now claude-usage.service >/dev/null 2>&1 || true
     fi
-    remove_systemd_timer
-    rm -f "$UNIT_DIR/claude-usage-tracker.service"
+    remove_legacy_units
+    rm -f "$UNIT_DIR/claude-usage.service"
     remove_systemd_server
 
     # Keep crontab lines that are not ours, then add the new ones.
     TMP="$(mktemp)"
-    (crontab -l 2>/dev/null || true) | grep -vF "$MARKER" > "$TMP" || true
+    (crontab -l 2>/dev/null || true) | grep -vE "$CRON_OURS" > "$TMP" || true
     printf '@reboot cd "%s" && "%s" poller.py >/dev/null 2>&1 %s\n' \
         "$(cron_esc "$ROOT")" "$(cron_esc "$PY")" "$MARKER" >> "$TMP"
     if [ "$WITH_SERVER" -eq 1 ]; then

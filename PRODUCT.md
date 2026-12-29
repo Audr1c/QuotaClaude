@@ -14,7 +14,7 @@ La question qu'elles se posent en premier : **« Puis-je continuer ? »** (est-c
 
 ## Product Purpose
 
-Enregistrer le quota de 5 heures et celui de la semaine, le comparer au temps écoulé, et montrer s'il reste de la marge. Le tracker marche seul. Le mod compagnon tracker-bars montre l'essentiel dans Claude Code.
+Enregistrer le quota de 5 heures et celui de la semaine, le comparer au temps écoulé, et montrer s'il reste de la marge. Le tracker marche seul. Le mod compagnon Plugin Claude Usage montre l'essentiel dans Claude Code.
 
 ## Positioning
 

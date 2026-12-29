@@ -10,7 +10,7 @@ window.CU = window.CU || {};
   const big = (v, w) => `${Math.round(v)}<tspan font-size="0.48em">%</tspan><tspan font-size="0.3em" dy="-0.9em" fill-opacity="0.7">${w}</tspan>`;
 
   const pill = (st, prefix = "") => st ? `<span class="pill ${st.kind}">${prefix}${t("status." + st.kind, { n: st.n })}</span>` : "";
-  const FULL = 85;                                       // % from which a ring turns red: same threshold as the tracker-bars mod.
+  const FULL = 85;                                       // % from which a ring turns red: same threshold as the usage-bars mod.
                                                          // Not in the compact view: two red rings could not be told apart
   const ringColor = (used, color) => used >= FULL ? "var(--full)" : color;
   /* the 5-hour usage at which the week would be on its pace: only a number when one window can reach it */

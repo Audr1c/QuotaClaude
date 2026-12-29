@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT.parent                       # launchers go next to the README, one level above app/
-LAUNCHERS = ("claude-usage-tracker.exe", "claude-usage-tracker")
+LAUNCHERS = ("claude-usage.exe", "claude-usage")
 
 
 def need(module, package, why):
@@ -41,23 +41,26 @@ def desktop():
     apps, icons = home / ".local/share/applications", home / ".local/share/icons"
     apps.mkdir(parents=True, exist_ok=True)
     icons.mkdir(parents=True, exist_ok=True)
-    icon = icons / "claude-usage-tracker.png"
+    icon = icons / "claude-usage.png"
     shutil.copy(ROOT / "assets" / "icon-256.png", icon)
-    text = (ROOT / "linux" / "claude-usage-tracker.desktop.in").read_text(encoding="utf-8")
+    text = (ROOT / "linux" / "claude-usage.desktop.in").read_text(encoding="utf-8")
     text = text.replace("@DIR@", str(BIN)).replace("@ICON@", str(icon))
-    (apps / "claude-usage-tracker.desktop").write_text(text, encoding="utf-8")
-    print("Menu entry installed: Claude Usage Tracker")
+    (apps / "claude-usage.desktop").write_text(text, encoding="utf-8")
+    # the entry and icon installed under the old name (up to 1.5.0)
+    (apps / "claude-usage-tracker.desktop").unlink(missing_ok=True)
+    (icons / "claude-usage-tracker.png").unlink(missing_ok=True)
+    print("Menu entry installed: Claude Usage")
 
 
-HELP = """Claude Usage Tracker - build helper
+HELP = """Claude Usage - build helper
 
 Builds the tiny launchers (they only start run.bat / run.sh) and the icons.
 Nothing is built until you pick a target:
 
   make all        build both launchers next to the README   (Windows .exe with icon + Linux binary)
-  make windows    build claude-usage-tracker.exe only
-  make linux      build claude-usage-tracker only
-  make desktop    build the Linux binary and add "Claude Usage Tracker" to your applications menu
+  make windows    build claude-usage.exe only
+  make linux      build claude-usage only
+  make desktop    build the Linux binary and add "Claude Usage" to your applications menu
   make icons      regenerate the icons in assets/ and web/ from tools/make_icons.py (needs Pillow)
   make clean      delete the two built launchers
 
@@ -73,14 +76,14 @@ def main():
         print(HELP)
         return
     if what in ("windows", "all"):
-        zig("x86_64-windows-gnu", "claude-usage-tracker.exe", "tools/launcher.c", "assets/app.rc")
+        zig("x86_64-windows-gnu", "claude-usage.exe", "tools/launcher.c", "assets/app.rc")
     if what in ("linux", "all"):
-        zig("x86_64-linux-musl", "claude-usage-tracker", "tools/launcher.c")
+        zig("x86_64-linux-musl", "claude-usage", "tools/launcher.c")
     if what == "icons":
         need("PIL", "pillow", "draws the icons")
         subprocess.check_call([sys.executable, str(ROOT / "tools" / "make_icons.py")])
     if what == "desktop":
-        zig("x86_64-linux-musl", "claude-usage-tracker", "tools/launcher.c")
+        zig("x86_64-linux-musl", "claude-usage", "tools/launcher.c")
         desktop()
     if what == "clean":
         for name in LAUNCHERS:

@@ -133,7 +133,7 @@ window.CU = window.CU || {};
 
   /* Where a window ends up if usage goes on at the same pace: { end: % used at the reset, eta: ms before it is full, or
      null when the reset comes first }. null in the first tenth of the window (too little to go on), or with no use.
-     Same rule as fullIn() in the tracker-bars mod. */
+     Same rule as fullIn() in the usage-bars mod. */
   CU.outlook = function (w, length) {
     if (!w.active) return null;
     if (w.used >= 100) return { end: 100, eta: 0 };

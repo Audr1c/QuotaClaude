@@ -1,7 +1,7 @@
 {
   "name": "claude-usage",
   "displayName": "Claude Usage",
-  "description": "Your Claude 5-hour and weekly quota in the status bar and a side view, read from the local Claude Usage Tracker.",
+  "description": "Your Claude 5-hour and weekly quota in the status bar and a side view, read from the local Claude Usage.",
   "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",

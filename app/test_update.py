@@ -18,7 +18,7 @@ def make_zip(files: dict) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         for rel, text in files.items():
-            z.writestr("QuotaClaude-main/" + rel, text)
+            z.writestr("claude-usage-main/" + rel, text)
     return buf.getvalue()
 
 

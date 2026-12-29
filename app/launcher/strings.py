@@ -10,7 +10,7 @@ LANGS = ("en", "fr")
 LANG_NAMES = {"en": "English", "fr": "Français"}   # each language in its own language
 
 EN = {
-    "app.title": "Claude Usage Tracker",
+    "app.title": "Claude Usage",
     "lang.title": "Language / Langue",
     "lang.en.desc": "Menus and messages in English.",
     "lang.fr.desc": "Menus et messages en français.",
@@ -24,7 +24,7 @@ EN = {
     "main.read.desc": "Fetches your current 5-hour and 7-day usage once and saves it. This is the manual refresh.",
     "main.open": "Open the widget",
     "main.open.desc": "Starts a small local web server in the background (if needed) and opens the dashboard in your browser.",
-    "banner.title": "Claude Usage Tracker",
+    "banner.title": "Claude Usage",
     "banner.tagline": "Your Claude 5-hour and 7-day quota, locally.",
     "main.server.start": "Start the widget server",
     "main.server.start.desc": "Starts the small local web server in the background, without opening the browser. It makes the widget's Refresh button work.",
@@ -159,7 +159,7 @@ EN = {
     "setup.read.q": "Take a first reading now?",
     "setup.read.explain": "Reads your current 5-hour and 7-day usage once and saves it in the data folder.",
     "setup.auto.q": "Take readings automatically in the background?",
-    "setup.auto.explain.windows": "Creates a Windows Task Scheduler job (“Claude Usage Tracker”) that starts the poller at each login. To remove it: menu › Automatic readings › Remove, or run.py uninstall.",
+    "setup.auto.explain.windows": "Creates a Windows Task Scheduler job (“Claude Usage”) that starts the poller at each login. To remove it: menu › Automatic readings › Remove, or run.py uninstall.",
     "setup.auto.explain.linux": "Creates a systemd user service (or an @reboot cron line) that runs the poller. To remove it: menu › Automatic readings › Remove, or run.py uninstall.",
     "setup.auto.yes.desc": "Builds the history behind the charts; reads every 30 s while you use Claude, every 10 min when idle.",
     "setup.auto.no.desc": "Manual readings only (Refresh button, or this menu).",
@@ -195,7 +195,7 @@ EN = {
 }
 
 FR = {
-    "app.title": "Claude Usage Tracker",
+    "app.title": "Claude Usage",
     "lang.title": "Language / Langue",
     "lang.en.desc": "Menus and messages in English.",
     "lang.fr.desc": "Menus et messages en français.",
@@ -209,7 +209,7 @@ FR = {
     "main.read.desc": "Récupère une fois ton usage 5 heures et 7 jours et l'enregistre. C'est le rafraîchissement manuel.",
     "main.open": "Ouvrir le widget",
     "main.open.desc": "Lance un petit serveur web local en arrière-plan (si besoin) et ouvre le tableau de bord dans ton navigateur.",
-    "banner.title": "Claude Usage Tracker",
+    "banner.title": "Claude Usage",
     "banner.tagline": "Ton quota Claude 5 heures et 7 jours, en local.",
     "main.server.start": "Lancer le serveur du widget",
     "main.server.start.desc": "Lance le petit serveur web local en arrière-plan, sans ouvrir le navigateur. Il fait fonctionner le bouton Relever du widget.",
@@ -344,7 +344,7 @@ FR = {
     "setup.read.q": "Faire un premier relevé maintenant ?",
     "setup.read.explain": "Lit une fois ton usage 5 heures et 7 jours et l'enregistre dans le dossier de données.",
     "setup.auto.q": "Faire les relevés automatiquement en arrière-plan ?",
-    "setup.auto.explain.windows": "Crée une tâche du Planificateur de tâches Windows (« Claude Usage Tracker ») qui lance le poller à chaque ouverture de session. Pour l'enlever : menu › Relevés automatiques › Supprimer, ou run.py uninstall.",
+    "setup.auto.explain.windows": "Crée une tâche du Planificateur de tâches Windows (« Claude Usage ») qui lance le poller à chaque ouverture de session. Pour l'enlever : menu › Relevés automatiques › Supprimer, ou run.py uninstall.",
     "setup.auto.explain.linux": "Crée un service utilisateur systemd (ou une ligne cron @reboot) qui fait tourner le poller. Pour l'enlever : menu › Relevés automatiques › Supprimer, ou run.py uninstall.",
     "setup.auto.yes.desc": "Construit l'historique des graphiques ; relève toutes les 30 s quand tu utilises Claude, toutes les 10 min sinon.",
     "setup.auto.no.desc": "Relevés manuels seulement (bouton Relever, ou ce menu).",

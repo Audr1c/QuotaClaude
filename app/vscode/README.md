@@ -1,6 +1,6 @@
 # Claude Usage for VS Code
 
-Your Claude 5-hour and weekly quota without leaving the editor, read from the local Claude Usage Tracker
+Your Claude 5-hour and weekly quota without leaving the editor, read from the local Claude Usage
 (the same storage as the widget: this extension collects nothing, never sees the Claude token and never calls Anthropic).
 
 - **Status bar** (bottom right): `▰▰▱ 42 % · ▰▱▱ 18 %` for the 5-hour window and the week. Warning / error colour from

@@ -1,4 +1,4 @@
-# Installs the adaptive poller as the scheduled task "Claude Usage Tracker" (starts at logon, started now).
+# Installs the adaptive poller as the scheduled task "Claude Usage" (starts at logon, started now).
 # With -WithServer, also installs "Claude Usage Server" (widget server, starts at logon); without it, that task is removed.
 # Called by run.py: powershell -NoProfile -ExecutionPolicy Bypass -File windows\install_task.ps1 [-WithServer] -PythonW "C:\path\pythonw.exe"
 param(
@@ -46,11 +46,16 @@ try {
     # Replaces the fixed-interval trigger of older versions.
     $action  = New-ScheduledTaskAction -Execute $interpreter -Argument "`"$poller`"" -WorkingDirectory $root
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-    Stop-ScheduledTask -TaskName "Claude Usage Tracker" -ErrorAction SilentlyContinue
-    Register-ScheduledTask -TaskName "Claude Usage Tracker" -Action $action -Trigger $trigger -Settings (New-TaskSettings) -Description "Claude quota readings (5 h / 7 d), adaptive timing, into $root\data" -Force | Out-Null
-    Restart-Task "Claude Usage Tracker"
+    # The task registered under the old name (up to 1.5.0) would start a second poller: remove it.
+    if (Get-ScheduledTask -TaskName "Claude Usage Tracker" -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName "Claude Usage Tracker" -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName "Claude Usage Tracker" -Confirm:$false
+    }
+    Stop-ScheduledTask -TaskName "Claude Usage" -ErrorAction SilentlyContinue
+    Register-ScheduledTask -TaskName "Claude Usage" -Action $action -Trigger $trigger -Settings (New-TaskSettings) -Description "Claude quota readings (5 h / 7 d), adaptive timing, into $root\data" -Force | Out-Null
+    Restart-Task "Claude Usage"
 
-    Write-Host "Task 'Claude Usage Tracker' installed: adaptive poller, starts at logon (started now)."
+    Write-Host "Task 'Claude Usage' installed: adaptive poller, starts at logon (started now)."
     Write-Host "Log: $root\data\tracker.log"
 
     # Widget server: optional, starts at logon.

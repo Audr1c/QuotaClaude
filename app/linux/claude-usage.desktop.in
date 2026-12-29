@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Claude Usage Tracker
+Name=Claude Usage
 Comment=Track your Claude 5-hour and 7-day quota
-Exec=@DIR@/claude-usage-tracker
+Exec=@DIR@/claude-usage
 Path=@DIR@
 Icon=@ICON@
 Terminal=true

@@ -17,6 +17,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import server  # noqa: E402
 from launcher import app, strings  # noqa: E402
 
 
@@ -95,6 +96,55 @@ class CodeIsEnglishTests(unittest.TestCase):
                 if self.ACCENTS.search(path.read_text(encoding="utf-8", errors="replace")):
                     offenders.append(str(rel))
         self.assertEqual(offenders, [])
+
+
+class RenamedProductTests(unittest.TestCase):
+    """Installs made under the old name, claude-usage-tracker (up to 1.5.0), are still recognised and cleaned up."""
+
+    def test_a_server_with_the_old_id_is_still_ours(self):
+        for app_id, ours in (("claude-usage", True), ("claude-usage-tracker", True), ("something-else", False)):
+            opener = mock.Mock()
+            opener.open.return_value = io.BytesIO(json.dumps({"app": app_id}).encode())
+            with mock.patch.object(server.urllib.request, "build_opener", return_value=opener):
+                self.assertEqual(server.ping(1) is not None, ours, app_id)
+
+    def kind(self, windows, found, stdout=""):
+        def run(cmd, **_):
+            ok = found in cmd or (cmd[0] == "crontab" and bool(stdout))
+            return mock.Mock(returncode=0 if ok else 1, stdout=stdout)
+        with mock.patch.object(app, "IS_WINDOWS", windows), mock.patch.object(app, "IS_LINUX", not windows), \
+                mock.patch.object(app.subprocess, "run", run):
+            return app.scheduler_kind()
+
+    def test_autostart_installed_under_either_name_is_detected(self):
+        for name in ("Claude Usage", "Claude Usage Tracker"):
+            self.assertEqual(self.kind(True, name), "task", name)
+        for unit in ("claude-usage.service", "claude-usage-tracker.service"):
+            self.assertEqual(self.kind(False, unit), "systemd", unit)
+        for marker in ("# claude-usage", "# claude-usage-tracker"):
+            self.assertEqual(self.kind(False, None, f"@reboot poller.py {marker}\n"), "cron", marker)
+        self.assertIsNone(self.kind(False, None, "@reboot something # claude-usage-other\n"))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permissions")
+    def test_the_new_launcher_is_made_executable(self):
+        with tempfile.TemporaryDirectory() as d:
+            app.fix_launcher_mode(Path(d))                  # no launcher: nothing happens
+            launcher = Path(d) / "claude-usage"
+            launcher.write_text("x", encoding="utf-8")
+            launcher.chmod(0o644)
+            app.fix_launcher_mode(Path(d))
+            self.assertEqual(launcher.stat().st_mode & 0o777, 0o755)
+
+    def test_the_scripts_clean_up_the_old_names(self):
+        for script, names in (("linux/install_task.sh", ("claude-usage-tracker.service", "claude-usage-tracker.timer",
+                                                         "(-tracker)?")),
+                              ("linux/uninstall_task.sh", ("claude-usage-tracker.service", "claude-usage-tracker.timer",
+                                                           "(-tracker)?")),
+                              ("windows/install_task.ps1", ('"Claude Usage Tracker"',)),
+                              ("windows/uninstall_task.ps1", ('"Claude Usage Tracker"',))):
+            text = (ROOT / script).read_text(encoding="utf-8")
+            for name in names:
+                self.assertIn(name, text, script)
 
 
 class WizardTests(unittest.TestCase):

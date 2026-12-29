@@ -1,4 +1,6 @@
-# Claude Usage Tracker
+# Claude Usage
+
+Anciennement QuotaClaude / Claude Usage Tracker.
 
 [English](README.md)
 
@@ -12,7 +14,7 @@ Enregistre ton quota Claude **sur 5 heures** et **sur 7 jours** (% utilisé + he
 
 > **Non officiel.** Utilise un endpoint Anthropic non documenté (`/api/oauth/usage`) qui peut changer ou disparaître sans préavis.
 
-> **Mod compagnon : [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Des barres d'usage au-dessus du prompt dans l'application de bureau Claude (fenêtre de 5 h, semaine, contexte, avec un repère de rythme), aux mêmes couleurs. Installation, dans un terminal : `claude plugin marketplace add Audr1c/claude-plugins-marketplace` puis `claude plugin install tracker-bars@audr1c` (le widget donne ces commandes avec un bouton pour les copier, en bas de la page et dans **Panneaux**). Chacun marche sans l'autre.
+> **Mod compagnon : [Plugin Claude Usage](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/usage-bars).** Des barres d'usage au-dessus du prompt dans l'application de bureau Claude (fenêtre de 5 h, semaine, contexte, avec un repère de rythme), aux mêmes couleurs. Installation, dans un terminal : `claude plugin marketplace add Audr1c/claude-plugins-marketplace` puis `claude plugin install usage-bars@audr1c` (le widget donne ces commandes avec un bouton pour les copier, en bas de la page et dans **Panneaux**). Chacun marche sans l'autre.
 
 ## Démarrage rapide
 
@@ -24,8 +26,8 @@ Rien à compiler : les lanceurs sont déjà dans le dépôt.
 
 | OS | Lancer |
 |---|---|
-| Windows | double-clic sur **`claude-usage-tracker.exe`** (ou `run.bat`) |
-| Linux | **`claude-usage-tracker`** (ou `app/run.sh` ; après un téléchargement ZIP, lance une fois `chmod +x claude-usage-tracker app/run.sh`) |
+| Windows | double-clic sur **`claude-usage.exe`** (ou `run.bat`) |
+| Linux | **`claude-usage`** (ou `app/run.sh` ; après un téléchargement ZIP, lance une fois `chmod +x claude-usage app/run.sh`) |
 | Tous | `python app/run.py` |
 
 > Le `.exe` / programme Linux n'est qu'un lanceur : il démarre `run.bat` / `run.sh` du dossier `app/` voisin, donc il ne fonctionne pas seul. Copie le dossier entier, pas juste le binaire.
@@ -99,8 +101,8 @@ En plus de `app/run.bat` / `app/run.sh`, la racine du projet contient deux petit
 
 | OS | Programme | Icône |
 |---|---|---|
-| Windows | `claude-usage-tracker.exe` (double-clic, ou épingle-le à la barre des tâches) | intégrée au .exe |
-| Linux | `claude-usage-tracker` (binaire statique) + une entrée de menu avec `make desktop` | via l'entrée de menu |
+| Windows | `claude-usage.exe` (double-clic, ou épingle-le à la barre des tâches) | intégrée au .exe |
+| Linux | `claude-usage` (binaire statique) + une entrée de menu avec `make desktop` | via l'entrée de menu |
 
 Le widget a aussi une icône d'onglet (`app/web/favicon.svg`). Logo : deux anneaux, orange = semaine, bleu = fenêtre 5 heures. Le menu du terminal en affiche une version en pixel art.
 
@@ -111,9 +113,9 @@ Utile seulement pour les reconstruire ou les modifier. À lancer depuis le dossi
 ```
 make            explique seulement les cibles (rien n'est compilé)
 make all        compile les deux programmes (à côté du README)
-make windows    claude-usage-tracker.exe (avec l'icône, via assets/app.rc)
-make linux      claude-usage-tracker
-make desktop    ajoute « Claude Usage Tracker » au menu des applications Linux
+make windows    claude-usage.exe (avec l'icône, via assets/app.rc)
+make linux      claude-usage
+make desktop    ajoute « Claude Usage » au menu des applications Linux
 make icons      régénère assets/ et web/favicon.* depuis tools/make_icons.py
 make clean      supprime les deux programmes compilés
 python tools/build.py [windows|linux|icons|desktop|clean]    pareil sans make (par ex. sous Windows)
@@ -151,7 +153,7 @@ Hors de `app/data/` : le raccourci « Claude Usage » si tu l'as créé (`run.py
 - Le jeton d'accès dure environ 8 heures et seul Claude Code le renouvelle (l'app Claude desktop ne semble pas réécrire ce fichier). Une fois son `expiresAt` passé, le relevé suivant lance `claude -p "/usage"` en arrière-plan : cette commande locale n'appelle aucun modèle et ne consomme pas de quota, et Claude Code renouvelle son propre jeton pour y répondre. Le tracker n'utilise jamais lui-même le refresh token. Se désactive dans **Panneaux**, dans le widget. Si le renouvellement échoue, aucune requête n'est envoyée (elle prendrait un HTTP 401) : lance `claude` une fois dans un terminal ; le poller surveille le fichier et relève dès qu'il change.
 - `server.py` sert le widget sur `http://127.0.0.1:8765` (local uniquement ; contrôles Host/Origin contre le DNS rebinding) et permet au bouton **Relever** de déclencher un relevé.
 - `poller.py` est le poller adaptatif derrière les relevés automatiques : une boucle qui tourne en continu, pas un intervalle fixe. Après un relevé où le % 5 heures ou hebdo a changé, le suivant a lieu 30 s plus tard ; chaque relevé sans changement monte d'un palier (1 min, 3 min, 5 min, 7 min, puis 10 min, où il reste). Après un HTTP 429 (limite de débit), il attend 2 min, ou le `Retry-After` de l'API s'il est plus long, sans changer de palier. Les autres erreurs comptent comme « pas de changement ». Un seul poller tourne à la fois.
-- Lancement en arrière-plan : sous Windows, la tâche planifiée « Claude Usage Tracker » démarre le poller à l'ouverture de session (et dès l'installation) et le relance s'il plante ; sous Linux, c'est le service systemd utilisateur `claude-usage-tracker.service` (`Restart=on-failure`), ou une ligne `@reboot` de crontab sans systemd (le poller est alors lancé tout de suite).
+- Lancement en arrière-plan : sous Windows, la tâche planifiée « Claude Usage » démarre le poller à l'ouverture de session (et dès l'installation) et le relance s'il plante ; sous Linux, c'est le service systemd utilisateur `claude-usage.service` (`Restart=on-failure`), ou une ligne `@reboot` de crontab sans systemd (le poller est alors lancé tout de suite).
 - Le widget fonctionne aussi ouvert comme simple fichier (`app/web/index.html`), mais ne peut alors pas se rafraîchir seul.
 
 Le ratio semaine / 5 heures affiché dans le widget est estimé à partir de tes relevés consécutifs (10 % tant qu'il n'y a pas assez de données).
@@ -184,8 +186,8 @@ Le bouton **?** du widget ouvre le panneau **Comment c'est calculé** qui montre
 
 ```
 README.md  README.fr.md  LICENSE
-claude-usage-tracker.exe    lanceur Windows (double-clic)
-claude-usage-tracker        lanceur Linux
+claude-usage.exe            lanceur Windows (double-clic)
+claude-usage                lanceur Linux
 app/                        tout le reste
   run.py  run.bat  run.sh   point d'entrée (menu)
   launcher/                 code du menu et traductions (strings.py)
