@@ -105,7 +105,7 @@
 
   /* ---------- "a new version is out": the server compares version numbers (launcher/update.py), the page only says so ---------- */
   const HIDE_KEY = "cu.updateHidden";
-  let updateInfo = null, updateCheck = true, updating = "", updateError = null;          // updating: "" | "busy" | "done"
+  let updateInfo = null, updateCheck = true, renewToken = true, updating = "", updateError = null;          // updating: "" | "busy" | "done"
   const DONE_KEY = "cu.updated";                       // the version just installed, said once after the reload
   try { if (sessionStorage.getItem(DONE_KEY)) updating = "done"; } catch (e) { /* ignore */ }
   function showUpdate() {
@@ -408,6 +408,7 @@
       if (!w) return;
       levelPref = w.level === "auto" || (w.level >= 1 && w.level <= 7) ? w.level : levelPref;
       updateCheck = w.update_check !== false;
+      renewToken = w.renew_token !== false;
       if (w.panels && typeof w.panels === "object") panels = w.panels;
       workOn = !!w.work_hours;
       if (w.hours >= 1 && w.hours <= 24) hours = w.hours;
@@ -425,7 +426,9 @@
       + `<span class="knob" aria-hidden="true"></span><span class="switch-label">${CU.t("panels.k." + k)}<small>${CU.t("panels.d." + k)}</small></span></label>`).join("")
       + `<p class="note">${CU.t("panels.note")}</p>`
       + (SERVED ? `<label class="switch row"><input type="checkbox" id="update-check"${updateCheck ? " checked" : ""}><span class="knob" aria-hidden="true"></span>`
-        + `<span class="switch-label">${CU.t("update.check")}<small>${CU.t("update.check.d")}</small></span></label>` : "")
+        + `<span class="switch-label">${CU.t("update.check")}<small>${CU.t("update.check.d")}</small></span></label>`
+        + `<label class="switch row"><input type="checkbox" id="renew-token"${renewToken ? " checked" : ""}><span class="knob" aria-hidden="true"></span>`
+        + `<span class="switch-label">${CU.t("renew.token")}<small>${CU.t("renew.token.d")}</small></span></label>` : "")
       + `<section class="mod"><h3>${CU.t("mod.title")}</h3>${modSteps()}</section>`;
   }
   $("panels-open").addEventListener("click", () => { panelsBody(); if (pdlg.showModal) pdlg.showModal(); else pdlg.setAttribute("open", ""); });
@@ -436,6 +439,11 @@
       updateCheck = e.target.checked;
       share({ update_check: updateCheck });
       if (updateCheck) setTimeout(loadUpdate, 1500); else showUpdate();     // once the server has the new setting
+      return;
+    }
+    if (e.target.id === "renew-token") {
+      renewToken = e.target.checked;
+      share({ renew_token: renewToken });
       return;
     }
     const k = e.target.dataset && e.target.dataset.panel;

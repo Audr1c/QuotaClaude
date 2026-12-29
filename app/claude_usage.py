@@ -183,6 +183,23 @@ def read_token(now: datetime | None = None) -> str:
     return token
 
 
+def fresh_token(data_dir: Path, now: datetime) -> str:
+    """read_token, but an expired token is first renewed by Claude Code itself (renew.py), unless the user turned that off."""
+    try:
+        return read_token(now)
+    except TrackerError as e:
+        if e.code != "token_expired":
+            raise
+        import renew                                          # here: settings imports this module
+        import settings
+        if not settings.load(data_dir)["renew_token"]:
+            raise
+        said = renew.attempt(data_dir, lambda: (token_expiry() or now) > now_utc())
+        if said:
+            log(data_dir, said)
+        return read_token()
+
+
 def fetch_usage(token: str) -> dict:
     req = urllib.request.Request(
         API_URL,
@@ -796,7 +813,7 @@ def _run_locked(data_dir: Path, payload: dict | None, now: datetime | None):
     row, error, error_code, breakdown, failure = None, None, None, None, None
     try:
         if payload is None:
-            payload = fetch_usage(read_token(now))
+            payload = fetch_usage(fresh_token(data_dir, now))
             try:
                 plans.record(data_dir, read_plan(), now)
             except OSError:                                   # not worth losing the reading

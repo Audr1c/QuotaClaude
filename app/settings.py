@@ -24,7 +24,7 @@ THEME_FONTS = ("default", "sans", "serif", "mono")     # system fonts only, noth
 
 PANELS = ("gauges", "tokens", "ratio", "hourly", "breakdown", "api")     # the panels the user may hide (independent of the level)
 DEFAULTS = {"level": "auto", "notes": True, "work_hours": False, "hours": 8, "lang": None,
-            "update_check": True, "panels": {k: True for k in PANELS},
+            "update_check": True, "renew_token": True, "panels": {k: True for k in PANELS},
             "theme": {"preset": "claude", "light": {}, "dark": {}, "font": "default"}}
 
 
@@ -83,7 +83,8 @@ def _theme(v):
 
 
 CHECKS = {"level": _level, "notes": _bool("notes"), "work_hours": _bool("work_hours"), "hours": _hours,
-          "lang": _lang, "theme": _theme, "panels": _panels, "update_check": _bool("update_check")}
+          "lang": _lang, "theme": _theme, "panels": _panels, "update_check": _bool("update_check"),
+          "renew_token": _bool("renew_token")}
 
 
 def validate(changes) -> dict:

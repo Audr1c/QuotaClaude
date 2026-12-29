@@ -148,7 +148,7 @@ Outside `app/data/`: the "Claude Usage" shortcut if you created one (`run.py sho
 ## How it works
 
 - `claude_usage.py` reads your Claude Code OAuth token from `~/.claude/.credentials.json` (Windows: `%USERPROFILE%\.claude\.credentials.json`; honours `CLAUDE_CONFIG_DIR`, or set `CLAUDE_USAGE_TOKEN`), calls the usage endpoint, and appends a row to `data/usage.csv`. It also writes `data/latest.json` / `latest.js` for the widget.
-- The access token lasts about 8 hours and only Claude Code renews it: run `claude` once in a terminal (the Claude desktop app does not seem to rewrite this file). Once its `expiresAt` is past, no request is sent (it would only get HTTP 401); the poller watches the file and reads again as soon as it changes.
+- The access token lasts about 8 hours and only Claude Code renews it (the Claude desktop app does not seem to rewrite this file). Once its `expiresAt` is past, the next reading runs `claude -p "/usage"` in the background: that local command calls no model and uses no quota, and Claude Code renews its own token to answer it. The tracker never uses the refresh token itself. Turn it off under **Panels** in the widget. If the renewal fails, no request is sent (it would only get HTTP 401): run `claude` once in a terminal; the poller watches the file and reads again as soon as it changes.
 - `server.py` serves the widget on `http://127.0.0.1:8765` (local only; Host/Origin checks against DNS rebinding) and lets the **Refresh** button trigger a reading.
 - `poller.py` is the adaptive poller behind the automatic readings: a long-running loop, not a fixed interval. After a reading where the 5-hour or weekly % changed, the next one comes 30 s later; each reading without change climbs one step (1 min, 3 min, 5 min, 7 min, then 10 min, where it stays). After an HTTP 429 (rate limited) it waits 2 min, or the API's `Retry-After` if longer, without moving on the ladder. Other errors count as "no change". Only one poller runs at a time.
 - Background start: on Windows the "Claude Usage Tracker" scheduled task starts the poller at logon (and right at install) and restarts it if it crashes; on Linux it is the systemd user service `claude-usage-tracker.service` (`Restart=on-failure`), or an `@reboot` crontab line without systemd (the poller is then started immediately).
@@ -191,6 +191,7 @@ app/                        everything else
   launcher/                 menu code and translations (strings.py)
   claude_usage.py           reads the quota, writes data/
   poller.py                 adaptive poller (background readings)
+  renew.py                  has Claude Code renew its expired token
   transcripts.py            local token counters from Claude Code's transcripts
   server.py                 local widget server and read API (/api/v1)
   model.py  settings.py     the pace model computed on the server, shared settings
@@ -206,7 +207,7 @@ app/                        everything else
 
 ## Privacy
 
-- No data leaves your machine except the request to Anthropic's API with your own token.
+- No data leaves your machine except the request to Anthropic's API with your own token (and Claude Code's own requests when it renews that token).
 - The token is read at run time and never copied or logged. `app/data/` and credentials are in `.gitignore`.
 - The server only listens on `127.0.0.1`, unless you start a hub with `--bind`, which requires an API token for every request.
 - Claude Code's transcripts contain your conversations. `transcripts.py` reads only token numbers, the model, the time, the message id and the sub-agent flag from them, and writes only counters and message ids (random strings from the API); never the text, and no project or folder name (transcript files are identified by a hash). Each message is counted once, even when a resumed session or a sub-agent file repeats it.

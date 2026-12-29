@@ -10,7 +10,7 @@ Timing (the ladder):
   - each reading without change climbs one step: 1 min, 3 min, 5 min, 7 min, then 10 min (and stays there);
   - HTTP 429 (rate limited) -> next one 2 minutes later (or the Retry-After the API asks, if longer),
     without moving on the ladder;
-  - expired token (401, or expiresAt already past) -> the poller watches ~/.claude/.credentials.json and
+  - expired token -> the reading first has Claude Code renew it (renew.py). If that fails, or on a 401, the poller watches ~/.claude/.credentials.json and
     reads again as soon as Claude Code renews it, instead of waiting for the next step.
 
 After an update of the tracker (app/VERSION changed), the poller restarts by itself on the new code, within a minute or so.
