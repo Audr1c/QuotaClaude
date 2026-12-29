@@ -1,2 +1,2 @@
 # -*- coding: utf-8 -*-
-"""Interactive launcher of Claude Usage Tracker (menus, language, OS dispatch)."""
+"""Interactive launcher of Claude Usage (menus, language, OS dispatch)."""

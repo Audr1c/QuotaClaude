@@ -26,7 +26,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-REPO = "Audr1c/QuotaClaude"
+REPO = "Audr1c/claude-usage"
 GIT_URL = f"https://github.com/{REPO}.git"
 ZIP_URL = f"https://codeload.github.com/{REPO}/zip/refs/heads/main"
 VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/app/VERSION"
@@ -34,7 +34,7 @@ VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 CHECK_EVERY_S = 24 * 3600
 CHECK_NAME = "update.json"                               # in app/data/: {checked_at, latest}
 KEEP = ("app/data/",)                                   # the user's data: never written by an update
-EXECUTABLE = ("claude-usage-tracker", "app/run.sh", "app/linux/install_task.sh", "app/linux/uninstall_task.sh")
+EXECUTABLE = ("claude-usage", "app/run.sh", "app/linux/install_task.sh", "app/linux/uninstall_task.sh")
 
 
 class UpdateError(Exception):
@@ -65,7 +65,7 @@ def current_version() -> str:
 
 
 def fetch_version(timeout: float = 4) -> str:
-    req = urllib.request.Request(VERSION_URL, headers={"User-Agent": "claude-usage-tracker-updater"})
+    req = urllib.request.Request(VERSION_URL, headers={"User-Agent": "claude-usage-updater"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read(64).decode("ascii", "replace").strip()
 
@@ -136,7 +136,7 @@ def update_git(root: Path, url: str | None = None) -> dict:
 
 
 def download_zip(url: str = ZIP_URL, timeout: float = 60) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "claude-usage-tracker-updater"})
+    req = urllib.request.Request(url, headers={"User-Agent": "claude-usage-updater"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 

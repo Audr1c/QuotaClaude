@@ -59,7 +59,8 @@ from launcher import update as upd
 
 ROOT = Path(__file__).resolve().parent
 WEB = (ROOT / "web").resolve()
-APP_ID = "claude-usage-tracker"
+APP_ID = "claude-usage"
+OLD_APP_ID = "claude-usage-tracker"       # up to 1.5.0: such a server may still run just after an update
 DEFAULT_PORT = 8765
 _refresh_lock = threading.Lock()
 MIN_REFRESH_GAP_S = 20                      # POST /api/refresh inside this gap answers with the saved state, no API call
@@ -384,7 +385,7 @@ def ping(port: int) -> dict | None:
     try:
         with opener.open(f"http://127.0.0.1:{port}/api/ping", timeout=1) as r:
             data = json.load(r)
-            return data if data.get("app") == APP_ID else None
+            return data if data.get("app") in (APP_ID, OLD_APP_ID) else None
     except Exception:
         return None
 

@@ -1,4 +1,6 @@
-# Claude Usage Tracker
+# Claude Usage
+
+Formerly QuotaClaude / Claude Usage Tracker.
 
 [Français](README.fr.md)
 
@@ -12,7 +14,7 @@ Logs your Claude **5-hour** and **7-day** quota (% used + reset times) to a CSV 
 
 > **Unofficial.** It uses an undocumented Anthropic endpoint (`/api/oauth/usage`) that may change or disappear without notice.
 
-> **Companion mod: [tracker-bars](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/tracker-bars).** Usage bars above the prompt in the Claude desktop app (5-hour window, week, context, with a pace marker), in the same colours. Install it in a terminal with `claude plugin marketplace add Audr1c/claude-plugins-marketplace` then `claude plugin install tracker-bars@audr1c` (the widget has these commands with a copy button, at the bottom of the page and under **Panels**). Each works without the other.
+> **Companion mod: [Claude Usage Plugin](https://github.com/Audr1c/claude-plugins-marketplace/tree/main/plugins/usage-bars).** Usage bars above the prompt in the Claude desktop app (5-hour window, week, context, with a pace marker), in the same colours. Install it in a terminal with `claude plugin marketplace add Audr1c/claude-plugins-marketplace` then `claude plugin install usage-bars@audr1c` (the widget has these commands with a copy button, at the bottom of the page and under **Panels**). Each works without the other.
 
 ## Quick start
 
@@ -24,8 +26,8 @@ You do not need to build anything: the launchers are already in the repository.
 
 | OS | Start |
 |---|---|
-| Windows | double-click **`claude-usage-tracker.exe`** (or `app\run.bat`) |
-| Linux | **`claude-usage-tracker`** (or `app/run.sh`; after a ZIP download run `chmod +x claude-usage-tracker app/run.sh` once) |
+| Windows | double-click **`claude-usage.exe`** (or `app\run.bat`) |
+| Linux | **`claude-usage`** (or `app/run.sh`; after a ZIP download run `chmod +x claude-usage app/run.sh` once) |
 | Any | `python app/run.py` |
 
 > The `.exe` / Linux program is only a launcher: it starts `run.bat` / `run.sh` from the `app/` folder next to it, so it does not work alone. Copy the whole folder, not just the binary.
@@ -99,8 +101,8 @@ Besides `app/run.bat` / `app/run.sh`, the project root holds two tiny prebuilt p
 
 | OS | Program | Icon |
 |---|---|---|
-| Windows | `claude-usage-tracker.exe` (double-click, or pin it to the taskbar) | embedded in the .exe |
-| Linux | `claude-usage-tracker` (static binary) + a menu entry with `make desktop` | from the menu entry |
+| Windows | `claude-usage.exe` (double-click, or pin it to the taskbar) | embedded in the .exe |
+| Linux | `claude-usage` (static binary) + a menu entry with `make desktop` | from the menu entry |
 
 The widget also has a browser-tab icon (`app/web/favicon.svg`). Logo: two rings, orange = week, blue = 5-hour window. The terminal menu shows a pixel-art version of it.
 
@@ -111,9 +113,9 @@ You only need this to rebuild or change them. Run it from the `app/` folder (`cd
 ```
 make            only explains the targets (nothing is built)
 make all        build both programs (next to the README)
-make windows    claude-usage-tracker.exe (with the icon, via assets/app.rc)
-make linux      claude-usage-tracker
-make desktop    add "Claude Usage Tracker" to the Linux applications menu
+make windows    claude-usage.exe (with the icon, via assets/app.rc)
+make linux      claude-usage
+make desktop    add "Claude Usage" to the Linux applications menu
 make icons      regenerate assets/ and web/favicon.* from tools/make_icons.py
 make clean      delete the two built programs
 python tools/build.py [windows|linux|icons|desktop|clean]    same thing without make (e.g. on Windows)
@@ -151,7 +153,7 @@ Outside `app/data/`: the "Claude Usage" shortcut if you created one (`run.py sho
 - The access token lasts about 8 hours and only Claude Code renews it (the Claude desktop app does not seem to rewrite this file). Once its `expiresAt` is past, the next reading runs `claude -p "/usage"` in the background: that local command calls no model and uses no quota, and Claude Code renews its own token to answer it. The tracker never uses the refresh token itself. Turn it off under **Panels** in the widget. If the renewal fails, no request is sent (it would only get HTTP 401): run `claude` once in a terminal; the poller watches the file and reads again as soon as it changes.
 - `server.py` serves the widget on `http://127.0.0.1:8765` (local only; Host/Origin checks against DNS rebinding) and lets the **Refresh** button trigger a reading.
 - `poller.py` is the adaptive poller behind the automatic readings: a long-running loop, not a fixed interval. After a reading where the 5-hour or weekly % changed, the next one comes 30 s later; each reading without change climbs one step (1 min, 3 min, 5 min, 7 min, then 10 min, where it stays). After an HTTP 429 (rate limited) it waits 2 min, or the API's `Retry-After` if longer, without moving on the ladder. Other errors count as "no change". Only one poller runs at a time.
-- Background start: on Windows the "Claude Usage Tracker" scheduled task starts the poller at logon (and right at install) and restarts it if it crashes; on Linux it is the systemd user service `claude-usage-tracker.service` (`Restart=on-failure`), or an `@reboot` crontab line without systemd (the poller is then started immediately).
+- Background start: on Windows the "Claude Usage" scheduled task starts the poller at logon (and right at install) and restarts it if it crashes; on Linux it is the systemd user service `claude-usage.service` (`Restart=on-failure`), or an `@reboot` crontab line without systemd (the poller is then started immediately).
 - The widget also works opened as a plain file (`app/web/index.html`) but then cannot refresh by itself.
 
 The weekly-vs-5-hour ratio shown in the widget is estimated from your own consecutive readings (10 % until enough data exists).
@@ -184,8 +186,8 @@ The widget's **?** button opens the **How it is computed** panel, which shows ea
 
 ```
 README.md  README.fr.md  LICENSE
-claude-usage-tracker.exe    Windows launcher (double-click)
-claude-usage-tracker        Linux launcher
+claude-usage.exe            Windows launcher (double-click)
+claude-usage                Linux launcher
 app/                        everything else
   run.py  run.bat  run.sh   entry point (menu)
   launcher/                 menu code and translations (strings.py)

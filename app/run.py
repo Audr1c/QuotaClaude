@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Claude Usage Tracker - start here.
+Claude Usage - start here.
 
     python run.py              interactive menu (works on Windows and Linux)
     python run.py --help       command-line shortcuts: read, open, stop, status, install, uninstall, tests

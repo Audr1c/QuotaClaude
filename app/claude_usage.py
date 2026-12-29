@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Claude Usage Tracker: takes one reading of your Claude quota (5-hour and 7-day windows).
+Claude Usage: takes one reading of your Claude quota (5-hour and 7-day windows).
 
     python claude_usage.py        -> one reading (this is what the scheduled task runs)
 
@@ -207,7 +207,7 @@ def fetch_usage(token: str) -> dict:
             "Authorization": f"Bearer {token}",
             "anthropic-beta": "oauth-2025-04-20",
             "Accept": "application/json",
-            "User-Agent": "claude-usage-tracker/0.2",
+            "User-Agent": "claude-usage/0.2",
         },
     )
     try:

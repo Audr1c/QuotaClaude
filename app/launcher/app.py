@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -27,8 +28,12 @@ from .strings import LANG_NAMES, LANGS, STRINGS
 ROOT = Path(__file__).resolve().parent.parent
 DATA = cu.DATA_DIR
 CONFIG_FILE = DATA / "config.json"
-TASK_NAME = "Claude Usage Tracker"
-CRON_MARKER = "# claude-usage-tracker"
+TASK_NAME = "Claude Usage"
+CRON_MARKER = "# claude-usage"
+# Names used up to 1.5.0: an install made then is still ours until it is reinstalled or removed.
+OLD_TASK_NAME = "Claude Usage Tracker"
+SYSTEMD_UNITS = ("claude-usage.service", "claude-usage-tracker.service")
+CRON_LINE = re.compile(r"# claude-usage(-tracker)?\s*$", re.M)          # the marker, old or new, ends our lines
 IS_WINDOWS = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
 
@@ -202,15 +207,17 @@ def scheduler_kind() -> str | None:
     """Which mechanism runs the periodic reading right now: 'task' | 'systemd' | 'cron' | None."""
     try:
         if IS_WINDOWS:
-            r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME], capture_output=True, timeout=20)
-            return "task" if r.returncode == 0 else None
+            for name in (TASK_NAME, OLD_TASK_NAME):
+                if subprocess.run(["schtasks", "/Query", "/TN", name], capture_output=True, timeout=20).returncode == 0:
+                    return "task"
+            return None
         if IS_LINUX:
-            r = subprocess.run(["systemctl", "--user", "is-enabled", "claude-usage-tracker.service"],
-                               capture_output=True, timeout=10)
-            if r.returncode == 0:
-                return "systemd"
+            for unit in SYSTEMD_UNITS:
+                r = subprocess.run(["systemctl", "--user", "is-enabled", unit], capture_output=True, timeout=10)
+                if r.returncode == 0:
+                    return "systemd"
             r = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
-            if r.returncode == 0 and CRON_MARKER in r.stdout:
+            if r.returncode == 0 and CRON_LINE.search(r.stdout):
                 return "cron"
     except (OSError, subprocess.SubprocessError):
         pass
@@ -730,7 +737,7 @@ def setup_wizard(ui: Ui, yes: bool = False, ask_language: bool = True) -> Ui:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="run.py",
-        description="Claude Usage Tracker launcher. Without a command, an interactive menu opens.")
+        description="Claude Usage launcher. Without a command, an interactive menu opens.")
     p.add_argument("--lang", choices=LANGS, help="menu language (remembered for next time)")
     p.add_argument("--setup", action="store_true", help="run the quick setup (it also runs by itself the first time)")
     p.add_argument("--yes", action="store_true", help="with --setup: take every recommended answer without asking")
@@ -754,6 +761,19 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def fix_launcher_mode(folder: Path) -> None:
+    """A ZIP update run by 1.5.0 writes `claude-usage` without the executable bit (its updater only knew the old name)."""
+    if os.name != "posix":
+        return
+    try:
+        launcher = folder / "claude-usage"
+        mode = launcher.stat().st_mode
+        if not mode & 0o100:
+            launcher.chmod(mode | 0o111)
+    except OSError:                                       # absent, or not ours to change: nothing to say
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -761,6 +781,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
     args = build_parser().parse_args(argv)
+    fix_launcher_mode(ROOT.parent)
     cfg = load_config()
     lang = args.lang or cfg.get("lang")
     if args.lang and cfg.get("lang") != args.lang:
