@@ -148,7 +148,7 @@ Hors de `app/data/` : le raccourci « Claude Usage » si tu l'as créé (`run.py
 ## Fonctionnement
 
 - `claude_usage.py` lit ton jeton OAuth Claude Code dans `~/.claude/.credentials.json` (Windows : `%USERPROFILE%\.claude\.credentials.json` ; respecte `CLAUDE_CONFIG_DIR`, ou définis `CLAUDE_USAGE_TOKEN`), interroge l'endpoint d'usage et ajoute une ligne à `data/usage.csv`. Il écrit aussi `data/latest.json` / `latest.js` pour le widget.
-- Le jeton d'accès dure environ 8 heures et seul Claude Code le renouvelle : lance `claude` une fois dans un terminal (l'app Claude desktop ne semble pas réécrire ce fichier). Une fois son `expiresAt` passé, aucune requête n'est envoyée (elle prendrait un HTTP 401) ; le poller surveille le fichier et relève dès qu'il change.
+- Le jeton d'accès dure environ 8 heures et seul Claude Code le renouvelle (l'app Claude desktop ne semble pas réécrire ce fichier). Une fois son `expiresAt` passé, le relevé suivant lance `claude -p "/usage"` en arrière-plan : cette commande locale n'appelle aucun modèle et ne consomme pas de quota, et Claude Code renouvelle son propre jeton pour y répondre. Le tracker n'utilise jamais lui-même le refresh token. Se désactive dans **Panneaux**, dans le widget. Si le renouvellement échoue, aucune requête n'est envoyée (elle prendrait un HTTP 401) : lance `claude` une fois dans un terminal ; le poller surveille le fichier et relève dès qu'il change.
 - `server.py` sert le widget sur `http://127.0.0.1:8765` (local uniquement ; contrôles Host/Origin contre le DNS rebinding) et permet au bouton **Relever** de déclencher un relevé.
 - `poller.py` est le poller adaptatif derrière les relevés automatiques : une boucle qui tourne en continu, pas un intervalle fixe. Après un relevé où le % 5 heures ou hebdo a changé, le suivant a lieu 30 s plus tard ; chaque relevé sans changement monte d'un palier (1 min, 3 min, 5 min, 7 min, puis 10 min, où il reste). Après un HTTP 429 (limite de débit), il attend 2 min, ou le `Retry-After` de l'API s'il est plus long, sans changer de palier. Les autres erreurs comptent comme « pas de changement ». Un seul poller tourne à la fois.
 - Lancement en arrière-plan : sous Windows, la tâche planifiée « Claude Usage Tracker » démarre le poller à l'ouverture de session (et dès l'installation) et le relance s'il plante ; sous Linux, c'est le service systemd utilisateur `claude-usage-tracker.service` (`Restart=on-failure`), ou une ligne `@reboot` de crontab sans systemd (le poller est alors lancé tout de suite).
@@ -191,6 +191,7 @@ app/                        tout le reste
   launcher/                 code du menu et traductions (strings.py)
   claude_usage.py           lit le quota, écrit data/
   poller.py                 poller adaptatif (relevés en arrière-plan)
+  renew.py                  fait renouveler son jeton expiré par Claude Code
   transcripts.py            compteurs de tokens locaux d'après les transcripts de Claude Code
   server.py                 serveur local du widget et API de lecture (/api/v1)
   model.py  settings.py     le modèle de rythme calculé côté serveur, réglages partagés
@@ -206,7 +207,7 @@ app/                        tout le reste
 
 ## Confidentialité
 
-- Aucune donnée ne quitte ta machine, hormis la requête vers l'API d'Anthropic avec ton propre jeton.
+- Aucune donnée ne quitte ta machine, hormis la requête vers l'API d'Anthropic avec ton propre jeton (et celles de Claude Code quand il renouvelle ce jeton).
 - Le jeton est lu à l'exécution, jamais copié ni journalisé. `app/data/` et les identifiants sont dans `.gitignore`.
 - Le serveur n'écoute que sur `127.0.0.1`, sauf si tu lances un hub avec `--bind`, qui exige alors un jeton d'API à chaque requête.
 - Les transcripts de Claude Code contiennent tes conversations. `transcripts.py` n'y lit que des nombres de tokens, le modèle, l'heure, l'identifiant du message et l'indicateur de sous-agent, et n'écrit que des compteurs et des identifiants de messages (des chaînes aléatoires de l'API) ; jamais le texte, ni aucun nom de projet ou de dossier (les fichiers de transcripts sont identifiés par un hachage). Chaque message n'est compté qu'une fois, même quand une session reprise ou un fichier de sous-agent le répète.

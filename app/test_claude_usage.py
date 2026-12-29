@@ -176,7 +176,7 @@ class OfflineTests(unittest.TestCase):
             creds(home, cu.now_utc() + timedelta(hours=1))
             self.assertEqual(cu.read_token(), "tok")
             creds(home, cu.now_utc() - timedelta(minutes=5))
-            with mock.patch("urllib.request.urlopen") as net:
+            with mock.patch("urllib.request.urlopen") as net, mock.patch("renew.attempt", return_value=None):
                 _, err, st = cu.run(self.dir)
             net.assert_not_called()
             self.assertEqual(st["error_code"], "token_expired")
